@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+### Added — fabrication round tools (roadmap F4, preparation of T3; `rcwa/calibration.py`)
+
+* SEM size ingest: least-squares fit measured = slope · design + bias with standard errors and
+  residual spread; per-size table; pre-compensation of a second mask (inside the calibrated
+  range only).
+* Prediction of the lens as built (fitted size change + random error of the fitted spread) and
+  comparison with measured optics within the recipe's error budget plus 2u; F4 record in
+  `validation/`. T3 still needs real fabrication data; nothing is assigned automatically.
+* `examples/30_fabrication_package.py` (calibration pads GDS, pad table, SEM and optics
+  templates, measurement plan with the predicted values) and `examples/31_ingest_calibration.py`.
+  Documentation: docs/fabrication_round.md. Tests: tests/test_calibration.py.
+
+### Added — small-lens FDTD records for the 940 nm a-Si and 532 nm Si3N4 platforms (V2)
+
+* D 6 / f 6 µm (NA 0.44–0.45), 25 steps per wavelength, PEC aperture, as for 633 nm TiO2.
+  Both FAIL the V2 acceptance on the focus: a-Si 940 nm LPA 4.389 vs FDTD 4.528 µm (+3.2 %),
+  Si3N4 532 nm 5.321 vs 5.116 µm (−3.9 %); FWHM within 3 %; relative efficiency (power) 0.946 vs
+  0.789 (a-Si) and 0.920 vs 0.865 (Si3N4). The records enter the error budget as the model term
+  of these platforms (measured LPA error); the platforms stay at T1 for lenses of this NA.
+
+### Added — overlapping-domain neighbour correction, experimental (`rcwa/oda.py`)
+
+* Each lens cell solved in a (2k+1)² RCWA supercell with its real neighbours, entering as a ratio
+  to the uniform supercell; cell average of all or of the propagating orders; mirror dedup.
+* Checked against the three small-lens FDTD records: the cell-level phase pattern follows FDTD.
+  For 633 nm TiO2 the propagating-order variant converges at k = 2 → 3 and moves the FWHM and the
+  efficiency part of the way toward FDTD, but leaves the focus at the LPA value; the remaining
+  difference sits in the outermost ring next to the aperture. Kept as a diagnostic; not used by
+  the pipeline or the budget (docs/oda.md).
+* Tests: translation consistency and uniform supercell = single cell (tests/test_oda.py).
+
 ### Added — parametrized meta-cell optimization (`rcwa/cellopt.py`)
 
 * Free shape parameters with bounds, targets on the zeroth-order Jones response (abs, re, im,

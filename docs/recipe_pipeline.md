@@ -39,7 +39,7 @@ specification is invalid (unknown key, missing value, wrong type or range - noth
 | T0 | - |
 | T1 | material data from a cited source (shipped dataset or your registered measurement; the approximate built-in tables do not count); every size the lens uses passes the convergence certificate; refined library; robust selection; process window evaluated; DRC clean |
 | T2 | T1 + a passed unit-cell FDTD record (V1) and a passed small-lens FDTD record (V2) for this platform + a complete error budget (all terms evaluated, model term measured for focus, FWHM and relative efficiency at an NA at least the lens NA) |
-| T3 | T2 + calibration with fabrication data (SEM sizes, measured optics; roadmap F4) - never assigned by the pipeline |
+| T3 | T2 + calibration with fabrication data (SEM sizes, measured optics; roadmap F4) - never assigned by the pipeline; tools for the round: [fabrication_round.md](fabrication_round.md) |
 
 The report lists every requirement as met or not and names what the next level needs.
 

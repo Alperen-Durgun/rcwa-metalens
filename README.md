@@ -217,9 +217,13 @@ rcwa/                     the package
   fullwave.py  pipeline.py                                    Meep / Tidy3D / Zemax bridges
   adjoint.py  hiacc2d.py  backends.py                         adjoint design, grcwa bridge, GPU detection
   experiments.py  cli.py                                      25 generators + command line
+  calibration.py                                              fabrication round: SEM fit, as-built prediction, F4 record
+  oda.py                                                      neighbour-coupling correction (experimental)
 examples/                 19 Python scripts + 1 shell script (validation, libraries, Meep and Tidy3D runs)
 tests/                    test_rcwa.py (unit) · test_experiments.py (end to end)
 docs/conventions.md       conventions, metric definitions, accuracy guidance
+docs/fabrication_round.md preparing and ingesting a fabrication round (T3)
+docs/oda.md               neighbour-coupling correction and its FDTD comparison
 metadesign.py  run_experiment.py  verify_all.py  check_env.py launchers for use from a clone
 ```
 
