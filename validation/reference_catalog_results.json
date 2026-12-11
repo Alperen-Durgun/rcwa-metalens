@@ -227,16 +227,16 @@
   "checks": [
    {
     "quantity": "R_-1 (TE)",
-    "value": 0.7342439026026335,
+    "value": 0.7342439025567326,
     "reference": 0.73428,
     "tol": 0.0002,
-    "error": -3.609739736654127e-05,
+    "error": -3.609744326749098e-05,
     "ok": true,
     "why": "P = 321 orders; TE converges to ~1e-5, reference has 5 digits"
    }
   ],
   "error": null,
-  "seconds": 4.0,
+  "seconds": 3.4,
   "ok": true
  },
  {
@@ -261,16 +261,16 @@
   "checks": [
    {
     "quantity": "R_0 (TM)",
-    "value": 0.8482394398032703,
+    "value": 0.8482394397983782,
     "reference": 0.848481678905,
     "tol": 0.0005,
-    "error": -0.0002422391017297132,
+    "error": -0.00024223910662179993,
     "ok": true,
     "why": "P = 321 orders; TM converges as ~1/P for a metal at f = 0.5 (0.84824 at 321, 0.84785 at 161)"
    }
   ],
   "error": null,
-  "seconds": 4.0,
+  "seconds": 3.4,
   "ok": true
  },
  {
@@ -295,34 +295,34 @@
   "checks": [
    {
     "quantity": "R_-1 (TE)",
-    "value": 0.8489450136739637,
+    "value": 0.8489450137134144,
     "reference": 0.84899,
     "tol": 0.0002,
-    "error": -4.498632603633368e-05,
+    "error": -4.498628658566872e-05,
     "ok": true,
     "why": "P = 321"
    },
    {
     "quantity": "R_0 (TM)",
-    "value": 0.8928813369805034,
+    "value": 0.8928813369810676,
     "reference": 0.89298,
     "tol": 0.0006,
-    "error": -9.866301949656986e-05,
+    "error": -9.866301893235452e-05,
     "ok": true,
     "why": "P = 321; TM oscillates by ~4e-4 with P"
    },
    {
     "quantity": "R + T (TM, lossless)",
-    "value": 1.0000000000064377,
+    "value": 1.0000000000030373,
     "reference": 1.0,
     "tol": 1e-09,
-    "error": 6.437739230591433e-12,
+    "error": 3.0373481507695033e-12,
     "ok": true,
     "why": "energy conservation"
    }
   ],
   "error": null,
-  "seconds": 8.0,
+  "seconds": 6.6,
   "ok": true
  },
  {
@@ -345,16 +345,25 @@
   "checks": [
    {
     "quantity": "R_0 (TE)",
-    "value": 0.3924212846728207,
+    "value": 0.39243006977060574,
     "reference": 0.39245,
     "tol": 0.0005,
-    "error": -2.8715327179296146e-05,
+    "error": -1.9930229394282684e-05,
     "ok": true,
     "why": "P = 641; reference spread 0.3924-0.3925"
+   },
+   {
+    "quantity": "R + T (lossless)",
+    "value": 0.9999999999999974,
+    "reference": 1.0,
+    "tol": 1e-09,
+    "error": -2.55351295663786e-15,
+    "ok": true,
+    "why": "energy conservation; caught an ill-conditioned joint TE/TM eigensolve (CI, other BLAS)"
    }
   ],
   "error": null,
-  "seconds": 21.7,
+  "seconds": 18.7,
   "ok": true
  },
  {
@@ -379,25 +388,25 @@
   "checks": [
    {
     "quantity": "T_+1 (TM)",
-    "value": 0.5106782480092799,
+    "value": 0.5106782480168787,
     "reference": 0.5105923632,
     "tol": 0.0003,
-    "error": 8.588480927984588e-05,
+    "error": 8.588481687865634e-05,
     "ok": true,
     "why": "P = 161 (0.51068); 0.51186 at 41"
    },
    {
     "quantity": "R + T",
-    "value": 1.0000000333311538,
+    "value": 1.0000000333335148,
     "reference": 1.0,
     "tol": 1e-06,
-    "error": 3.33311538369685e-08,
+    "error": 3.3333514837252665e-08,
     "ok": true,
     "why": "energy conservation (lossless; the inverse rule conserves it to ~1e-8 here)"
    }
   ],
   "error": null,
-  "seconds": 0.7,
+  "seconds": 1.0,
   "ok": true
  },
  {
@@ -500,7 +509,7 @@
    }
   ],
   "error": null,
-  "seconds": 8.6,
+  "seconds": 8.7,
   "ok": true
  },
  {
