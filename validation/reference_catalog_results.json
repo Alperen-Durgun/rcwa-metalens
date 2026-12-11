@@ -1,0 +1,660 @@
+[
+ {
+  "id": "TF1",
+  "title": "Fresnel reflection, air / glass n = 1.5, 45 deg",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver.solve_rcwa_1d",
+   "layer.homogeneous_modes"
+  ],
+  "source": "Fresnel equations (Born & Wolf, Principles of Optics, sec. 1.5.2) - exact",
+  "params": {
+   "n1": 1.0,
+   "n2": 1.5,
+   "theta_deg": 45.0,
+   "lam_um": 1.0
+  },
+  "checks": [
+   {
+    "quantity": "R_s",
+    "value": 0.09201336304552442,
+    "reference": 0.09201336304552434,
+    "tol": 1e-10,
+    "error": 8.326672684688674e-17,
+    "ok": true,
+    "why": "exact; no truncation"
+   },
+   {
+    "quantity": "R_p",
+    "value": 0.00846645897894746,
+    "reference": 0.008466458978947499,
+    "tol": 1e-10,
+    "error": -3.9898639947466563e-17,
+    "ok": true,
+    "why": "exact; no truncation"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "TF2",
+  "title": "Fresnel reflection of a metal half-space (n = 0.22 + 6.71i), 30 deg",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver.solve_rcwa_1d",
+   "layer.homogeneous_modes (lossy half-space branch)"
+  ],
+  "source": "Fresnel equations - exact; same metal as cases G1/G2",
+  "params": {
+   "n_metal": "0.22+6.71i",
+   "theta_deg": 30.0,
+   "lam_um": 1.0
+  },
+  "checks": [
+   {
+    "quantity": "R_s",
+    "value": 0.9836390656055344,
+    "reference": 0.9836390656055347,
+    "tol": 1e-10,
+    "error": -3.3306690738754696e-16,
+    "ok": true,
+    "why": "exact; no truncation"
+   },
+   {
+    "quantity": "R_p",
+    "value": 0.9781662564232582,
+    "reference": 0.9781662564232584,
+    "tol": 1e-10,
+    "error": -2.220446049250313e-16,
+    "ok": true,
+    "why": "exact; no truncation"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "TF3",
+  "title": "Quarter-wave antireflection layer n = sqrt(1.5) on n = 1.5, normal incidence",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver.solve_rcwa_1d"
+  ],
+  "source": "Thin-film interference, quarter-wave AR condition (Macleod, Thin-Film Optical Filters, ch. 3) - R = 0 exactly",
+  "params": {
+   "n_sub": 1.5,
+   "n_layer": "sqrt(1.5)",
+   "thickness": "lam/(4 n_layer)",
+   "lam_um": 0.633
+  },
+  "checks": [
+   {
+    "quantity": "R",
+    "value": 3.1076967345088945e-32,
+    "reference": 0.0,
+    "tol": 1e-12,
+    "error": 3.1076967345088945e-32,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "TF4",
+  "title": "Fabry-Perot slab n = 2, d = 0.3 um, in air, 0.633 um, 20 deg (s)",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver.solve_rcwa_1d"
+  ],
+  "source": "Airy transmission function of a lossless slab (Born & Wolf sec. 7.6.1) - exact",
+  "params": {
+   "n": 2.0,
+   "d_um": 0.3,
+   "lam_um": 0.633,
+   "theta_deg": 20.0,
+   "pol": "s"
+  },
+  "checks": [
+   {
+    "quantity": "T",
+    "value": 0.9034934052348437,
+    "reference": 0.9034934052348437,
+    "tol": 1e-10,
+    "error": 0.0,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "TF5",
+  "title": "Quarter-wave Bragg mirror (HL)^5, n_H = 2.3, n_L = 1.38, on glass 1.52",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver.solve_rcwa_1d (multilayer S-matrix)"
+  ],
+  "source": "Quarter-wave stack admittance Y = (n_H/n_L)^(2N) n_s, R = ((1-Y)/(1+Y))^2 (Macleod ch. 5) - exact",
+  "params": {
+   "n_H": 2.3,
+   "n_L": 1.38,
+   "pairs": 5,
+   "n_sub": 1.52,
+   "lam_um": 0.633
+  },
+  "checks": [
+   {
+    "quantity": "R",
+    "value": 0.9842136952727845,
+    "reference": 0.984213695272784,
+    "tol": 1e-10,
+    "error": 4.440892098500626e-16,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "TF6",
+  "title": "Fresnel reflection through the 2D solver, glass n = 1.5, theta 40 deg, azimuth 30 deg",
+  "category": "thin film (analytic)",
+  "modules": [
+   "solver2d.solve_rcwa_2d (conical incidence)",
+   "layer.homogeneous_modes"
+  ],
+  "source": "Fresnel equations - exact; s and p defined by the plane of incidence at any azimuth",
+  "params": {
+   "n2": 1.5,
+   "theta_deg": 40.0,
+   "phi_deg": 30.0,
+   "lam_um": 1.0
+  },
+  "checks": [
+   {
+    "quantity": "R_s",
+    "value": 0.07715773905139058,
+    "reference": 0.0771577390513906,
+    "tol": 1e-10,
+    "error": -2.7755575615628914e-17,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "R_p",
+    "value": 0.014309547585401398,
+    "reference": 0.014309547585401398,
+    "tol": 1e-10,
+    "error": 0.0,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ },
+ {
+  "id": "G1",
+  "title": "Metallic lamellar grating (Granet benchmark), TE: reflected order -1",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver.solve_rcwa_1d",
+   "layer.grating_modes",
+   "layer.homogeneous_modes (metal substrate)"
+  ],
+  "source": "K. Edee, J. Opt. Soc. Am. A 28, 2006 (2011), doi:10.1364/JOSAA.28.002006, Tables 1-2: 0.73428 (PFMM and Gegenbauer modal method agree to 5 digits); G. Granet, JOSA A 16, 2510 (1999)",
+  "params": {
+   "period_um": 1.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "fill": 0.5,
+   "theta_deg": 30.0,
+   "cover": "air",
+   "grooves": "air",
+   "ridge_and_substrate": "metal n = 0.22 + 6.71i"
+  },
+  "checks": [
+   {
+    "quantity": "R_-1 (TE)",
+    "value": 0.7342439026026335,
+    "reference": 0.73428,
+    "tol": 0.0002,
+    "error": -3.609739736654127e-05,
+    "ok": true,
+    "why": "P = 321 orders; TE converges to ~1e-5, reference has 5 digits"
+   }
+  ],
+  "error": null,
+  "seconds": 4.0,
+  "ok": true
+ },
+ {
+  "id": "G2",
+  "title": "Metallic lamellar grating (Granet benchmark), TM: reflected order 0",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver.solve_rcwa_1d (Li inverse rule)",
+   "layer.homogeneous_modes (metal substrate)"
+  ],
+  "source": "I. Semenikhin, M. Zanuccoli, arXiv:1502.02728 (2015): R0 = 0.848481678905 (extrapolated); K. Edee, JOSA A 28, 2006 (2011) Table 2: 0.84848-0.84849; G. Bao et al., adaptive FEM: 0.8484782",
+  "params": {
+   "period_um": 1.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "fill": 0.5,
+   "theta_deg": 30.0,
+   "cover": "air",
+   "grooves": "air",
+   "ridge_and_substrate": "metal n = 0.22 + 6.71i"
+  },
+  "checks": [
+   {
+    "quantity": "R_0 (TM)",
+    "value": 0.8482394398032703,
+    "reference": 0.848481678905,
+    "tol": 0.0005,
+    "error": -0.0002422391017297132,
+    "ok": true,
+    "why": "P = 321 orders; TM converges as ~1/P for a metal at f = 0.5 (0.84824 at 321, 0.84785 at 161)"
+   }
+  ],
+  "error": null,
+  "seconds": 4.0,
+  "ok": true
+ },
+ {
+  "id": "G3",
+  "title": "Lossless-metal lamellar grating (n = 6.71i), TE order -1 and TM order 0",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver.solve_rcwa_1d",
+   "layer.homogeneous_modes (evanescent half-space)"
+  ],
+  "source": "K. Edee, JOSA A 28, 2006 (2011), doi:10.1364/JOSAA.28.002006, Table 3: TE R_-1 = 0.84899, TM R_0 = 0.89298",
+  "params": {
+   "period_um": 1.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "fill": 0.5,
+   "theta_deg": 30.0,
+   "cover": "air",
+   "grooves": "air",
+   "ridge_and_substrate": "lossless metal n = 6.71i (eps = -45.02)"
+  },
+  "checks": [
+   {
+    "quantity": "R_-1 (TE)",
+    "value": 0.8489450136739637,
+    "reference": 0.84899,
+    "tol": 0.0002,
+    "error": -4.498632603633368e-05,
+    "ok": true,
+    "why": "P = 321"
+   },
+   {
+    "quantity": "R_0 (TM)",
+    "value": 0.8928813369805034,
+    "reference": 0.89298,
+    "tol": 0.0006,
+    "error": -9.866301949656986e-05,
+    "ok": true,
+    "why": "P = 321; TM oscillates by ~4e-4 with P"
+   },
+   {
+    "quantity": "R + T (TM, lossless)",
+    "value": 1.0000000000064377,
+    "reference": 1.0,
+    "tol": 1e-09,
+    "error": 6.437739230591433e-12,
+    "ok": true,
+    "why": "energy conservation"
+   }
+  ],
+  "error": null,
+  "seconds": 8.0,
+  "ok": true
+ },
+ {
+  "id": "G4",
+  "title": "High-contrast dielectric grating n = 5, period 10 lam, fill 0.1, TE order 0",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver.solve_rcwa_1d"
+  ],
+  "source": "K. Edee, JOSA A 28, 2006 (2011), Tables 5-6: R_0 (TE) = 0.3924-0.3925 (converged subsectional modal method)",
+  "params": {
+   "period_um": 10.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "fill": 0.1,
+   "ridge_and_substrate": "n = 5",
+   "cover": "air",
+   "theta_deg": 10.0
+  },
+  "checks": [
+   {
+    "quantity": "R_0 (TE)",
+    "value": 0.3924212846728207,
+    "reference": 0.39245,
+    "tol": 0.0005,
+    "error": -2.8715327179296146e-05,
+    "ok": true,
+    "why": "P = 641; reference spread 0.3924-0.3925"
+   }
+  ],
+  "error": null,
+  "seconds": 21.7,
+  "ok": true
+ },
+ {
+  "id": "G5",
+  "title": "Dielectric lamellar grating n = 2.3 on n = 1.5, period 2 lam, TM transmitted order +1",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver.solve_rcwa_1d (Li inverse rule)"
+  ],
+  "source": "I. Semenikhin, M. Zanuccoli, arXiv:1502.02728 (2015): T_1 = 0.510592363200",
+  "params": {
+   "period_um": 2.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "ridge_width": "0.234 period",
+   "ridge": "n = 2.3",
+   "substrate": "n = 1.5",
+   "cover_and_grooves": "air",
+   "theta_deg": 30.0,
+   "pol": "TM"
+  },
+  "checks": [
+   {
+    "quantity": "T_+1 (TM)",
+    "value": 0.5106782480092799,
+    "reference": 0.5105923632,
+    "tol": 0.0003,
+    "error": 8.588480927984588e-05,
+    "ok": true,
+    "why": "P = 161 (0.51068); 0.51186 at 41"
+   },
+   {
+    "quantity": "R + T",
+    "value": 1.0000000333311538,
+    "reference": 1.0,
+    "tol": 1e-06,
+    "error": 3.33311538369685e-08,
+    "ok": true,
+    "why": "energy conservation (lossless; the inverse rule conserves it to ~1e-8 here)"
+   }
+  ],
+  "error": null,
+  "seconds": 0.7,
+  "ok": true
+ },
+ {
+  "id": "G2b",
+  "title": "Granet benchmark (TE and TM) through the 2D solver, grating uniform along y",
+  "category": "1D grating (published)",
+  "modules": [
+   "solver2d.solve_rcwa_2d",
+   "convmat.convmat2d_li (1D limit)"
+  ],
+  "source": "same references as G1 and G2",
+  "params": {
+   "period_um": 1.0,
+   "lam_um": 1.0,
+   "depth_um": 1.0,
+   "fill": 0.5,
+   "theta_deg": 30.0,
+   "cover": "air",
+   "grooves": "air",
+   "ridge_and_substrate": "metal n = 0.22 + 6.71i"
+  },
+  "checks": [
+   {
+    "quantity": "R_-1 (TE)",
+    "value": 0.7342439026026335,
+    "reference": 0.73428,
+    "tol": 0.0002,
+    "error": -3.609739736654127e-05,
+    "ok": true,
+    "why": "Mx = 160 (321 orders), My = 0"
+   },
+   {
+    "quantity": "R_0 (TM)",
+    "value": 0.8482394398032703,
+    "reference": 0.848481678905,
+    "tol": 0.0005,
+    "error": -0.0002422391017297132,
+    "ok": true,
+    "why": "Mx = 160 (321 orders), My = 0"
+   }
+  ],
+  "error": null,
+  "seconds": 8.2,
+  "ok": true
+ },
+ {
+  "id": "C1",
+  "title": "Checkerboard crossed grating (Li 1997, example 1), transmitted orders",
+  "category": "2D grating (published)",
+  "modules": [
+   "solver2d.solve_rcwa_2d",
+   "convmat.convmat2d_li"
+  ],
+  "source": "L. Li, JOSA A 14, 2758 (1997), doi:10.1364/JOSAA.14.002758, Table 1 (441 harmonics, unit cell B)",
+  "params": {
+   "cell": "square cell A, 2.5 lam x 2.5 lam, 2 x 2 squares of 1.25 lam",
+   "eps_squares": "2.25 / 1",
+   "depth_um": 1.0,
+   "lam_um": 1.0,
+   "incidence": "normal, from the eps = 2.25 half-space",
+   "exit": "vacuum",
+   "harmonics": "21 x 21 = 441 (M = 10), as in the table"
+  },
+  "checks": [
+   {
+    "quantity": "T(0,0) %",
+    "value": 17.486033303733308,
+    "reference": 17.486,
+    "tol": 0.002,
+    "error": 3.3303733307121774e-05,
+    "ok": true,
+    "why": "equal truncation (441 harmonics); table printed to 3 decimals"
+   },
+   {
+    "quantity": "T B(+-1,0),(0,+-1) = A(+-1,+-1) %",
+    "value": 12.859655315818832,
+    "reference": 12.86,
+    "tol": 0.002,
+    "error": -0.0003446841811669543,
+    "ok": true,
+    "why": "equal truncation (441 harmonics); table printed to 3 decimals"
+   },
+   {
+    "quantity": "T B(1,1),(-1,-1) = A(+-2,0) %",
+    "value": 4.308143535029203,
+    "reference": 4.308,
+    "tol": 0.002,
+    "error": 0.00014353502920361194,
+    "ok": true,
+    "why": "equal truncation (441 harmonics); table printed to 3 decimals"
+   },
+   {
+    "quantity": "T B(1,-1),(-1,1) = A(0,+-2) %",
+    "value": 6.195486363717381,
+    "reference": 6.196,
+    "tol": 0.002,
+    "error": -0.0005136362826183571,
+    "ok": true,
+    "why": "equal truncation (441 harmonics); table printed to 3 decimals"
+   }
+  ],
+  "error": null,
+  "seconds": 8.6,
+  "ok": true
+ },
+ {
+  "id": "P1",
+  "title": "On-axis field of a uniformly lit circular aperture (a = 5 um, 0.633 um)",
+  "category": "propagation (analytic)",
+  "modules": [
+   "design.FocalField.on_axis_field (Rayleigh-Sommerfeld)"
+  ],
+  "source": "Closed form of the first Rayleigh-Sommerfeld integral on axis: U = exp(ikz) - z/R exp(ikR), R = sqrt(z^2 + a^2) (e.g. Goodman, Introduction to Fourier Optics, problem 4) - exact",
+  "params": {
+   "a_um": 5.0,
+   "lam_um": 0.633,
+   "sampling_um": 0.025,
+   "z_um": [
+    2.0,
+    10.0,
+    39.5,
+    80.0
+   ]
+  },
+  "checks": [
+   {
+    "quantity": "|U(z=2)|^2",
+    "value": 1.567658055483404,
+    "reference": 1.5675606253816927,
+    "tol": 0.0005,
+    "error": 9.743010171137101e-05,
+    "ok": true,
+    "why": "sampling 0.025 um; equal-area disk"
+   },
+   {
+    "quantity": "|U(z=10)|^2",
+    "value": 0.6182923200768414,
+    "reference": 0.6182809126259935,
+    "tol": 0.0005,
+    "error": 1.1407450847933376e-05,
+    "ok": true,
+    "why": "sampling 0.025 um; equal-area disk"
+   },
+   {
+    "quantity": "|U(z=39.5)|^2",
+    "value": 3.9682450293002707,
+    "reference": 3.9682355664245703,
+    "tol": 0.0005,
+    "error": 9.462875700361195e-06,
+    "ok": true,
+    "why": "sampling 0.025 um; equal-area disk"
+   },
+   {
+    "quantity": "|U(z=80)|^2",
+    "value": 1.953770941673069,
+    "reference": 1.9537697846964122,
+    "tol": 0.0005,
+    "error": 1.156976656924158e-06,
+    "ok": true,
+    "why": "sampling 0.025 um; equal-area disk"
+   }
+  ],
+  "error": null,
+  "seconds": 0.1,
+  "ok": true
+ },
+ {
+  "id": "P2",
+  "title": "Focal spot of an ideal lens at NA 0.05: Airy FWHM and peak",
+  "category": "propagation (analytic)",
+  "modules": [
+   "design.FocalField (angular spectrum)",
+   "design.lens_phase",
+   "metrics.focal_metrics"
+  ],
+  "source": "Airy pattern: FWHM = 1.02899 lam / (2 NA), peak I = (pi a^2 / (lam f))^2 for unit illumination (Born & Wolf sec. 8.5.2; Fresnel-regime focal plane) - exact in the paraxial limit",
+  "params": {
+   "a_um": 25.0,
+   "f_um": 500.0,
+   "lam_um": 0.633,
+   "sampling_um": 0.2
+  },
+  "checks": [
+   {
+    "quantity": "FWHM / Airy",
+    "value": 0.9997418830419377,
+    "reference": 1.0,
+    "tol": 0.005,
+    "error": -0.0002581169580623266,
+    "ok": true,
+    "why": "NA 0.05: non-paraxial terms ~3e-4"
+   },
+   {
+    "quantity": "peak / Airy",
+    "value": 0.9975061333605528,
+    "reference": 1.0,
+    "tol": 0.005,
+    "error": -0.002493866639447173,
+    "ok": true,
+    "why": "on-axis RS value at z = f"
+   }
+  ],
+  "error": null,
+  "seconds": 1.3,
+  "ok": true
+ },
+ {
+  "id": "M1",
+  "title": "Fused silica index (Malitson Sellmeier) at 0.532, 0.633, 0.94 um",
+  "category": "material data (published)",
+  "modules": [
+   "materials.eps_of('SiO2_Malitson')"
+  ],
+  "source": "I. H. Malitson, J. Opt. Soc. Am. 55, 1205 (1965), Sellmeier coefficients as listed by refractiveindex.info",
+  "params": {
+   "B": [
+    0.6961663,
+    0.4079426,
+    0.8974794
+   ],
+   "C_um": [
+    0.0684043,
+    0.1162414,
+    9.896161
+   ]
+  },
+  "checks": [
+   {
+    "quantity": "n(0.532 um)",
+    "value": 1.4607063448921334,
+    "reference": 1.4607063448921331,
+    "tol": 1e-05,
+    "error": 2.220446049250313e-16,
+    "ok": true,
+    "why": "formula; tabulated data interpolation if any"
+   },
+   {
+    "quantity": "n(0.633 um)",
+    "value": 1.4570121246412515,
+    "reference": 1.4570121246412515,
+    "tol": 1e-05,
+    "error": 0.0,
+    "ok": true,
+    "why": "formula; tabulated data interpolation if any"
+   },
+   {
+    "quantity": "n(0.94 um)",
+    "value": 1.451199202758338,
+    "reference": 1.451199202758338,
+    "tol": 1e-05,
+    "error": 0.0,
+    "ok": true,
+    "why": "formula; tabulated data interpolation if any"
+   }
+  ],
+  "error": null,
+  "seconds": 0.0,
+  "ok": true
+ }
+]
