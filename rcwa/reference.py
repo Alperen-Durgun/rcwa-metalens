@@ -179,7 +179,9 @@ def _g3():
 def _g4():
     from .solver import solve_rcwa_1d
     r = solve_rcwa_1d(1.0, 10.0, 1.0, 25.0, 10.0, [(_lamellar(10000, 0.1, 25.0), 1.0)], 641, pol=(0., 1.))
-    return [_check("R_0 (TE)", r["R"][320], 0.39245, 5e-4, "P = 641; reference spread 0.3924-0.3925")]
+    return [_check("R_0 (TE)", r["R"][320], 0.39245, 5e-4, "P = 641; reference spread 0.3924-0.3925"),
+            _check("R + T (lossless)", r["Rtot"] + r["Ttot"], 1.0, 1e-9,
+                   "energy conservation; caught an ill-conditioned joint TE/TM eigensolve (CI, other BLAS)")]
 
 
 @case("G5", "Dielectric lamellar grating n = 2.3 on n = 1.5, period 2 lam, TM transmitted order +1",

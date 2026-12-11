@@ -16,6 +16,15 @@
   docs/reference_sources.md lists the sources, why they are trusted and what each analysis is
   checked by.
 
+### Fixed — 1D eigensolve at planar incidence
+
+* With ky = 0 the TE and TM blocks of Omega^2 do not couple; they were diagonalized together
+  with one general eig, which mixed nearly degenerate eigenvectors of the two polarizations. In
+  the high-contrast reference case G4 (641 orders) this broke energy conservation (R + T up to
+  1.005) and made R_0 depend on the BLAS build (CI on Python 3.10/3.11: 0.3954 and 0.3932 vs the
+  published 0.3924). The blocks are now solved separately, the lossless TE block with eigh:
+  R + T = 1 to 1e-14 and R_0 = 0.39243 on every platform tried. G4 now also checks R + T.
+
 ### Fixed — absorbing half-space on the growing branch
 
 * The wave vector of a homogeneous reflection or transmission region was `conj(sqrt(x))`, which

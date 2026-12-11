@@ -62,7 +62,22 @@ def grating_modes(eps_x, KX, KY, P, rule="inverse"):
     Qmat = np.block([[KX @ KY, ER - KX @ KX],
                      [KY @ KY - ERx, -KY @ KX]])
     OM2 = Pmat @ Qmat
-    w2, W = eig(OM2)
+    if not np.any(np.diag(KY)):
+        # planar incidence (ky = 0): Omega^2 is block diagonal (the Ex/TM and Ey/TE blocks do not
+        # couple). Solving the blocks separately keeps the eigenvectors of the two polarizations
+        # from mixing inside nearly degenerate clusters, and the TE block of a lossless grating is
+        # Hermitian, so it gets an orthonormal eigenbasis (eigh). A joint eig of the full matrix
+        # lost energy conservation at a few hundred orders (reference case G4: R + T = 1.005).
+        w2 = np.empty(2 * P, complex); W = np.zeros((2 * P, 2 * P), complex)
+        for sl in (slice(0, P), slice(P, 2 * P)):
+            B = OM2[sl, sl]
+            if np.allclose(B, B.conj().T, rtol=0, atol=1e-12 * max(1.0, np.abs(B).max())):
+                wb, Wb = np.linalg.eigh(0.5 * (B + B.conj().T))
+            else:
+                wb, Wb = eig(B)
+            w2[sl] = wb; W[sl, sl] = Wb
+    else:
+        w2, W = eig(OM2)
     lam = np.sqrt(w2.astype(complex))
     lam = np.where(np.real(lam) < 0, -lam, lam)  # Re(lam) >= 0 (stability)
     V = (Qmat @ W) / lam[None, :]                # Qmat @ W @ inv(diag(lam))
