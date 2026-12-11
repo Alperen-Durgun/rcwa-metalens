@@ -51,6 +51,12 @@ jobs:
       - name: Meta-cell optimizer tests (eight optimizers, Jones targets, sweep cross-check)
         run: pytest tests/test_cellopt.py
 
+      - name: Reference catalogue (published and analytic results, docs/reference_sources.md)
+        run: pytest tests/test_reference_catalog.py
+
+      - name: Fabrication-round and neighbour-correction tests
+        run: pytest tests/test_calibration.py tests/test_oda.py
+
       - name: End-to-end tests (all 27 generators, CLI, note workflow)
         run: pytest tests/test_experiments.py
 

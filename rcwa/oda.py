@@ -28,7 +28,6 @@ import numpy as np
 
 from . import shapes
 from .solver2d import solve_rcwa_2d
-from .convention import to_physical
 from .parallel import parallel_map
 
 
