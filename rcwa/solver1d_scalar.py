@@ -9,6 +9,7 @@ structures (correct value with far fewer orders). Verified by energy conservatio
 References: Li 1996 (inverse rule), Lalanne–Morris 1996 (TM convergence).
 """
 import numpy as np
+from .layer import decaying_kz
 from scipy.linalg import eig
 from .convmat import convmat1d
 from .redheffer import redheffer_star
@@ -74,7 +75,7 @@ def solve_scalar_1d(lam0, theta_deg, er_ref, er_trn, period, eps_x, thickness, M
     delta = np.zeros(P, dtype=complex); delta[M] = 1.0
     src = np.linalg.inv(Wref) @ delta
     rf = Wref @ (S[0] @ src); tf = Wtrn @ (S[2] @ src)
-    kzr = np.conj(np.sqrt(er_ref - kx ** 2 + 0j)); kzt = np.conj(np.sqrt(er_trn - kx ** 2 + 0j))
+    kzr = decaying_kz(er_ref - kx ** 2); kzt = decaying_kz(er_trn - kx ** 2)
     kzi = n_ref * np.cos(th)
     if pol == "TE":
         R = np.abs(rf) ** 2 * np.real(kzr / kzi); T = np.abs(tf) ** 2 * np.real(kzt / kzi)
@@ -134,7 +135,7 @@ def _solve_scalar_1d_sym(lam0, er_ref, er_trn, period, eps_x, thickness, M, pol,
     delta = np.zeros(D, dtype=complex); delta[0] = 1.0
     src = np.linalg.inv(Wr) @ delta
     rf = Te @ (Wr @ (S[0] @ src)); tf = Te @ (Wt @ (S[2] @ src))
-    kzr = np.conj(np.sqrt(er_ref - kx ** 2 + 0j)); kzt = np.conj(np.sqrt(er_trn - kx ** 2 + 0j))
+    kzr = decaying_kz(er_ref - kx ** 2); kzt = decaying_kz(er_trn - kx ** 2)
     kzi = np.sqrt(er_ref)
     if pol == "TE":
         R = np.abs(rf) ** 2 * np.real(kzr / kzi); T = np.abs(tf) ** 2 * np.real(kzt / kzi)

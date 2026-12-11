@@ -219,11 +219,14 @@ rcwa/                     the package
   experiments.py  cli.py                                      25 generators + command line
   calibration.py                                              fabrication round: SEM fit, as-built prediction, F4 record
   oda.py                                                      neighbour-coupling correction (experimental)
+  reference.py                                                reference catalogue (published and analytic cases)
 examples/                 19 Python scripts + 1 shell script (validation, libraries, Meep and Tidy3D runs)
 tests/                    test_rcwa.py (unit) · test_experiments.py (end to end)
 docs/conventions.md       conventions, metric definitions, accuracy guidance
 docs/fabrication_round.md preparing and ingesting a fabrication round (T3)
 docs/oda.md               neighbour-coupling correction and its FDTD comparison
+docs/reference_sources.md published / analytic reference cases, sources and coverage
+docs/reference_catalog.md the latest catalogue run with every number
 metadesign.py  run_experiment.py  verify_all.py  check_env.py launchers for use from a clone
 ```
 

@@ -21,13 +21,24 @@ def rayleigh_safe_scale(kx, ky, ers, tol=1e-9):
     return s
 
 
+def decaying_kz(x):
+    """Root of kz^2 = x on the branch that decays or carries power away from the interface in
+    the solver convention exp(+j omega t), where a wave goes as exp(-j kz z): Im(kz) <= 0.
+    The former expression conj(sqrt(x)) gives the same root for every real x (lossless media)
+    but the GROWING root for a lossy half-space (e.g. a metal substrate: x ~ -45 - 3j gave
+    Im(kz) > 0 and reflectances above 1). Reference: the Granet / Lalanne metallic lamellar
+    grating benchmark (docs/reference_catalog.md)."""
+    s = np.sqrt(np.asarray(x, dtype=complex))
+    return np.where(np.imag(s) > 0, -s, s)
+
+
 def homogeneous_modes(KX, KY, er, ur=1.0):
     """Eigenmodes of a homogeneous region (W=I, V, KZ)."""
     kx, ky = np.diag(KX), np.diag(KY)                                  # KX, KY are diagonal
     D = np.diag
     Q = (1.0 / ur) * np.block([[D(kx * ky), D(ur * er - kx * kx)],
                                [D(ky * ky - ur * er), D(-(ky * kx))]])
-    kz = np.conj(np.sqrt((er * ur) - kx ** 2 - ky ** 2 + 0j))
+    kz = decaying_kz((er * ur) - kx ** 2 - ky ** 2)
     KZ = np.diag(kz)
     W = np.eye(2 * len(kx), dtype=complex)
     V = Q / (1j * np.concatenate([kz, kz]))[None, :]        # Q @ inv(LAM), LAM diagonal

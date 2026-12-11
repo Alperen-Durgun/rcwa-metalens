@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Added — reference catalogue of published and analytic results (`rcwa/reference.py`)
+
+* 16 cases, each with its source (DOI and table, or the closed-form theory), parameters,
+  reference value, tolerance and the reason for it: Fresnel, quarter-wave layer and stack,
+  Fabry-Perot slab, conical Fresnel through the 2D solver; the Granet metallic lamellar grating
+  (TE and TM, lossy and lossless metal, 1D and 2D solver), a high-contrast and a TM dielectric
+  grating (Edee 2011, Semenikhin & Zanuccoli 2015); Li's 1997 checkerboard crossed grating at
+  the same 441 harmonics; on-axis Rayleigh-Sommerfeld field of a circular aperture; Airy spot;
+  Malitson fused silica.
+* tests/test_reference_catalog.py runs every case; examples/40_reference_catalog.py writes
+  docs/reference_catalog.md (all numbers) with the Tidy3D cross-solver records alongside;
+  docs/reference_sources.md lists the sources, why they are trusted and what each analysis is
+  checked by.
+
+### Fixed — absorbing half-space on the growing branch
+
+* The wave vector of a homogeneous reflection or transmission region was `conj(sqrt(x))`, which
+  for an absorbing medium (e.g. a metal substrate) picks the growing root: reflectances above 1
+  (bare metal 1.068 instead of the Fresnel 0.978). Now `layer.decaying_kz` (Im k_z <= 0); also
+  in the scalar 1D solver. Identical for every lossless half-space, so recipes and records on
+  glass in air are unchanged. Found by the reference catalogue (cases TF2, G1, G2).
+
 ### Added — aperture film in the neighbour correction (`oda_field(aperture_radius=...)`)
 
 * The LPA focus error of the small-lens FDTD records sits in the outermost ring of cells, next to
