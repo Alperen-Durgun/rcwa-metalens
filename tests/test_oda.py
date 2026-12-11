@@ -47,3 +47,40 @@ def test_uniform_supercell_equals_single_cell():
         r1 = solve_rcwa_2d(LAM, 0, 0, NS ** 2, 1.0, L, L, [(oda._raster("circle", s, L, N, NP, 1.0), H)], MC, MC, pol=(0., 1.))
         assert abs(single - r1["ty"][r1["i0"]]) < 1e-9
         assert abs(sup / single - 1) < 1e-6
+
+
+def test_film_mask_geometry():
+    F = oda._film_mask(0.0, 0.0, 3, L, 8, 0.5)
+    x = (np.arange(24) // 8 - 1) * L + ((np.arange(24) % 8 + 0.5) / 8 - 0.5) * L
+    X, Y = np.meshgrid(x, x, indexing="ij")
+    assert np.array_equal(F, np.hypot(X, Y) >= 0.5)
+    assert np.array_equal(F, F[::-1, :]) and np.array_equal(F, F.T)      # centred cell: symmetric
+
+
+def test_film_far_outside_changes_nothing_and_film_inside_acts():
+    from rcwa import design as dz
+    d = dz.design_lens(LAM, 0.35, H, 1.4, 3.0, material="TiO2_t", n_sub=NS, sizes=dz.default_sizes(0.35, 8))
+    kw = dict(k=1, Mc=1, N=N, n_jobs=1)
+    a = oda.oda_field(d, **kw)
+    b = oda.oda_field(d, aperture_radius=50.0, **kw)
+    assert np.allclose(a["E0"], b["E0"], atol=1e-12)
+    c = oda.oda_field(d, aperture_radius=d["D_lens"] / 2 + 0.35 / 2, **kw)
+    edge = d["inside"] & (np.abs(c["E0"] - a["E0"]) > 1e-6)
+    assert edge.any()
+
+
+def test_film_dedup_matches_direct_solve():
+    from rcwa import design as dz
+    d = dz.design_lens(LAM, 0.35, H, 1.4, 3.0, material="TiO2_t", n_sub=NS, sizes=dz.default_sizes(0.35, 8))
+    Lc = 0.35; R = d["D_lens"] / 2 + Lc / 2; lib = d["lib"]
+    c = oda.oda_field(d, k=1, Mc=1, N=N, n_jobs=1, aperture_radius=R)
+    S = np.where(d["inside"], d["size_map"], 0.0); Nc = S.shape[0]
+    pad = np.zeros((Nc + 2, Nc + 2)); pad[1:-1, 1:-1] = S
+    ci = (np.arange(Nc) - (Nc - 1) / 2) * Lc
+    common = ("circle", Lc, N, complex(lib["n"]), float(lib["n_sub"]), 1.0, float(lib["H"]), LAM, 1, 0.0, "y", False)
+    i0 = int(np.nonzero(d["inside"].any(axis=1))[0][0]); j0 = int(np.nonzero(d["inside"][i0])[0][0])
+    for i, j in ((i0, j0), (Nc - 1 - i0, j0), (i0, Nc - 1 - j0)):       # an edge cell and two mirror images
+        F = oda._film_mask(ci[i], ci[j], 3, Lc, N, R)
+        sup = oda._super_job((pad[i:i + 3, j:j + 3],) + common + ((F, 0.1, -1000 + 100j),))[0]
+        uni = oda._super_job((np.full((1, 1), S[i, j]),) + common)[0]
+        assert abs(np.conj(sup / uni) * d["E0"][i, j] - c["E0_all_orders"][i, j]) < 1e-9

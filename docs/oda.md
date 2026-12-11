@@ -1,11 +1,18 @@
 # Neighbour coupling: overlapping-domain correction (`rcwa/oda.py`) — experimental
 
-**Status: diagnostic tool, not a model term.** The correction reproduces the cell-level phase
-deviation that FDTD shows, and for 633 nm TiO2 its propagating-order variant is converged in the
-neighbourhood size (k = 2 → 3). But the converged correction leaves the focus where the LPA puts
-it, so neighbour coupling as captured here does not explain the focus error. It is therefore not
-used by the recipe pipeline or the error budget, and the NA limit of the validated platforms is
-unchanged.
+**Status: experimental, not a model term.** Two findings:
+
+1. The LPA focus error of the small-lens FDTD records sits entirely in the outermost ring of
+   cells, next to the opaque aperture film (section "Where the focus error comes from").
+2. With the film in the supercells (`aperture_radius`), the correction converges in the
+   neighbourhood size for 633 nm TiO2 (k = 2 → 3: focus within 0.01 µm) and brings the focus to
+   within 0.7–0.8 % of FDTD (LPA: 2.1 %); on 532 nm Si3N4 and 940 nm a-Si (k = 2, convergence not
+   checked) the focus error drops from 3.9 % and 3.2 % to 1.2 % or less. The FWHM and the
+   relative efficiency are not corrected (see the tables).
+
+It is not used by the recipe pipeline or the error budget yet: it has been compared only with the
+three D 6 µm records it was studied on. An out-of-sample check (the D 10 µm TiO2 record) is the
+next step before it can carry a model term.
 
 ## Method
 
@@ -30,7 +37,7 @@ wrong sign (|ratio| ≈ 0.44, focus 4.92 µm); `tests/test_oda.py` now checks th
 exact properties: translation (the central cell of a rolled neighbourhood equals the corresponding
 off-centre cell of the original) and a uniform supercell equal to the periodic single cell.
 
-## Results against the small-lens FDTD records (NA ≈ 0.45, D 6 µm, f 6 µm)
+## Without the film: results against the small-lens FDTD records (NA ≈ 0.45, D 6 µm, f 6 µm)
 
 Focus from the exit surface (µm). "FDTD → LPA prop." is the FDTD cell field low-passed to the
 propagating spectrum and propagated with the LPA propagator: the like-for-like target for a
@@ -71,5 +78,56 @@ D 6 µm lens). The a-Si and Si3N4 rows are not yet checked for k-convergence.
     from rcwa import oda
     o = oda.oda_field(d, k=1, Mc=2, n_jobs=2)        # d = design.design_lens(...)
     o["E0_propagating"], o["E0_all_orders"], o["ratio"]
+    o = oda.oda_field(d, k=2, Mc=2, n_jobs=1, aperture_radius=d["D_lens"] / 2 + d["L"] / 2)   # with the film
 
 The fields have the normalisation of `d["E0"]` and can replace it in `design.analyze_focus`.
+
+## Where the focus error comes from (633 nm TiO2, D 6 / f 6 µm)
+
+The FDTD record holds the mean deviation of the FDTD cell field from the design per radial ring.
+Applying one ring at a time to the LPA field and propagating it:
+
+| Ring (µm) | cells | focus shift (phase + amplitude) |
+|---|---|---|
+| 0.00–0.68 | 12 | −0.026 µm |
+| 0.68–1.35 | 32 | +0.018 µm |
+| 1.35–2.03 | 44 | +0.002 µm |
+| 2.03–2.70 | 76 | +0.021 µm |
+| **2.70–3.38** | **44** | **−0.138 µm** (phase alone −0.115) |
+| all rings | 208 | 5.166 → 5.051 µm (FDTD 5.060) |
+
+The open rim between the square cell grid and the circular aperture (9 % of the lens area,
+modelled as bare substrate) moves the focus by only −0.015 µm, and the film clipping cell
+corners by −0.003 µm. The outermost ring is where the cells meet the film.
+
+## With the aperture film in the supercells
+
+`oda_field(..., aperture_radius=D/2 + L/2)` puts a 0.1 µm film at the bottom of the pillar layer
+for r ≥ the radius, as in the FDTD records. RCWA cannot hold a PEC; the film is a good conductor
+of permittivity −1000 + 100i, and the result does not depend on that choice (−300 + 30i,
+−1000 + 0.1i and −3000 + 300i move the focus by ≤ 0.006 µm). Mc = 2 vs 3: ≤ 0.004 µm.
+Mirror deduplication mirrors the film raster with the neighbourhood (checked against direct
+solves in tests/test_oda.py).
+
+Focus (µm), all-orders / propagating-orders cell average:
+
+| Platform | LPA | k=1 | k=2 | k=3 | FDTD → LPA prop. | FDTD |
+|---|---|---|---|---|---|---|
+| 633 nm TiO2 | 5.166 | 4.937 / 5.061 | 5.024 / 5.108 | **5.025 / 5.099** | 5.043 | 5.060 |
+| 532 nm Si3N4 | 5.320 | 5.104 / 5.173 | 5.057 / 5.094 | – | 5.070 | 5.116 |
+| 940 nm a-Si | 4.388 | 4.411 / 4.486 | 4.489 / 4.509 | – | 4.581 | 4.528 |
+
+633 nm TiO2 at k = 3, cell field per ring against FDTD (mean phase deviation rad / relative
+amplitude), all orders: +0.14/1.10, −0.06/1.02, +0.03/0.92, +0.08/1.05, −0.26/0.80; FDTD
++0.13/1.15, −0.04/1.04, +0.02/0.95, +0.06/1.06, −0.23/0.80.
+
+Other metrics in the FDTD focal plane (FWHM ⊥ / ∥ in nm, relative efficiency S_z):
+
+| Platform | LPA | ODA + film (all orders) | FDTD |
+|---|---|---|---|
+| 633 nm TiO2 (k=3) | 654 / 684, 0.918 | 659 / 694, 0.909 | 631 / 676, 0.861 |
+| 532 nm Si3N4 (k=2) | 558 / 582, 0.920 | 565 / 593, 0.893 | 551 / 584, 0.865 |
+| 940 nm a-Si (k=2) | 873 / 924, 0.946 | 875 / 999, 0.899 | 850 / 1012, 0.789 |
+
+The FWHM is not improved, and the efficiency gap shrinks only partly (a-Si: 0.157 → 0.110).
+Cost: k = 3 with the film took 170 min for the D 6 µm lens (one solve at a time, about 4 GB).

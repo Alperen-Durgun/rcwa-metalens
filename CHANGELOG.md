@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added — aperture film in the neighbour correction (`oda_field(aperture_radius=...)`)
+
+* The LPA focus error of the small-lens FDTD records sits in the outermost ring of cells, next to
+  the opaque aperture film (ring-by-ring attribution, docs/oda.md); the open rim between the
+  cell grid and the aperture is not the cause.
+* Optional 0.1 µm conducting film at the bottom of the pillar layer outside the aperture radius
+  in every supercell (insensitive to its permittivity), mirrored with the neighbourhood in the
+  deduplication.
+* 633 nm TiO2: converged at k = 2 → 3 (focus within 0.01 µm), focus 5.025 µm against FDTD 5.060
+  (LPA 5.166); 532 nm Si3N4 and 940 nm a-Si at k = 2: focus error 1.2 % or less (LPA 3.9 % and
+  3.2 %). FWHM and relative efficiency are not corrected. Still experimental: not used by the
+  pipeline or the budget until checked out of sample.
+* Tests: film raster geometry, a film outside every supercell changes nothing, deduplicated film
+  neighbourhoods equal direct solves.
+
 ### Added — fabrication round tools (roadmap F4, preparation of T3; `rcwa/calibration.py`)
 
 * SEM size ingest: least-squares fit measured = slope · design + bias with standard errors and

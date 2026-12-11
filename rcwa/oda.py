@@ -1,8 +1,9 @@
 """Overlapping-domain correction of the lens aperture field (roadmap: neighbour coupling).
 
-EXPERIMENTAL - a diagnostic, not a model term: against the small-lens FDTD records it reproduces
-the cell-level phase pattern, but the converged correction does not remove the focus error
-(docs/oda.md).
+EXPERIMENTAL - not a model term yet (docs/oda.md). Without the aperture film the converged
+correction leaves the focus at the LPA value; with the film (aperture_radius) it reproduces the
+FDTD focus of the three D 6 um records within 1.2 % (LPA: 2-4 %), but not the FWHM or efficiency,
+and it has not been checked out of sample.
 
 The locally periodic approximation (LPA) gives every pillar the response it has in an infinite
 array of identical pillars. Here each lens cell is instead solved in a (2k+1) x (2k+1) supercell
@@ -63,17 +64,31 @@ def _cell_average(r, Lsup, n_cells, lam0, n_exit, z, pol, propagating_only=False
 
 
 def _super_job(job):
-    (sizes, shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, prop_only) = job
+    (sizes, shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, prop_only) = job[:13]
+    film = job[13] if len(job) > 13 else None          # None or (mask (nN x nN), thickness, eps)
     sizes = np.asarray(sizes, float); n = sizes.shape[0]; k = (n - 1) // 2
     eps = np.empty((n * N, n * N), complex)
     for i in range(n):
         for j in range(n):
             eps[i * N:(i + 1) * N, j * N:(j + 1) * N] = _raster(shape, sizes[i, j], L, N, n_pillar, n_exit)
+    if film is not None and np.any(film[0]):
+        mask, t_f, eps_f = film                        # opaque film in the bottom t_f of the pillar layer
+        layers = [(np.where(mask, eps_f, eps), t_f), (eps, H - t_f)]
+    else:
+        layers = [(eps, H)]
     M = n * Mc + k
     p = (0.0, 1.0) if pol == "y" else (1.0, 0.0)
-    r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, [(eps, H)], M, M, pol=p)
+    r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M, pol=p)
     return (_cell_average(r, n * L, n, lam0, n_exit, z, pol, False, N=N),
             _cell_average(r, n * L, n, lam0, n_exit, z, pol, True, N=N))
+
+
+def _film_mask(xc, yc, n, L, N, R):
+    """Film raster of the supercell around the cell centred at (xc, yc): True where r >= R."""
+    k = (n - 1) // 2
+    off = (np.arange(n * N) // N - k) * L + ((np.arange(n * N) % N + 0.5) / N - 0.5) * L
+    X, Y = np.meshgrid(xc + off, yc + off, indexing="ij")
+    return np.hypot(X, Y) >= R
 
 
 def _canonical(P):
@@ -82,10 +97,17 @@ def _canonical(P):
     return min(keys)
 
 
-def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None):
+def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
+              aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
-    ratio (E_super / E_uniform per cell), n_solves, settings)."""
+    ratio (E_super / E_uniform per cell), n_solves, settings).
+
+    aperture_radius: if given (um, from the lens centre), an opaque film of film_thickness at the
+    bottom of the pillar layer covers r >= aperture_radius in every supercell (the aperture of
+    the V2 FDTD records: radius D/2 + L/2, 0.1 um PEC). The film is a good conductor of
+    permittivity film_eps (RCWA cannot hold a PEC; check the sensitivity to film_eps). The
+    uniform reference has no film, so the ratio carries the film's effect."""
     lib = design["lib"]
     L, H, lam0 = float(design["L"]), float(lib["H"]), float(design["lam0"])
     n_pillar = complex(lib["n"]); n_sub = float(lib["n_sub"]); n_exit = float(lib.get("n_bg", 1.0))
@@ -96,12 +118,26 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     pad = np.zeros((Nc + 2 * k, Nc + 2 * k)); pad[k:k + Nc, k:k + Nc] = Sz
     jobs, index, cell_key = [], {}, {}
     common = (shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, bool(propagating_only))
+    ci = (np.arange(Nc) - (Nc - 1) / 2) * L
+    film_eps = complex(film_eps)
     for i, j in zip(*np.nonzero(ins)):
         P = pad[i:i + n, j:j + n]
-        key = _canonical(P)
+        if aperture_radius is None:
+            key = _canonical(P); rep = (np.array(key).reshape(n, n),)
+        else:
+            F = _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius))
+            if not F.any():
+                key = _canonical(P); rep = (np.array(key).reshape(n, n),)
+            else:                                       # mirror P and its film raster together
+                cands = [(P, F), (P[::-1, :], F[::-1, :]), (P[:, ::-1], F[:, ::-1]), (P[::-1, ::-1], F[::-1, ::-1])]
+                keyed = [(tuple(np.round(a, 9).ravel()) + (np.packbits(b).tobytes(),), a, b) for a, b in cands]
+                key, a, b = min(keyed, key=lambda t: t[0])
+                rep = (a.copy(),)
         cell_key[(i, j)] = key
         if key not in index:
-            index[key] = len(jobs); jobs.append((np.array(key).reshape(n, n),) + common)
+            index[key] = len(jobs)
+            film = () if len(key) == n * n else ((b.copy(), float(film_thickness), film_eps),)
+            jobs.append(rep + common + film)
     uniq_sizes = sorted({float(Sz[i, j]) for i, j in zip(*np.nonzero(ins))})
     ujobs = [(np.full((1, 1), s),) + common for s in uniq_sizes]      # periodic single cell = uniform supercell
     if log:
@@ -123,4 +159,4 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     return {"E0": main[0], "ratio": main[1],
             "E0_all_orders": out["all"][0], "E0_propagating": out["prop"][0],
             "n_solves": len(jobs) + len(ujobs),
-            "settings": {"k": k, "Mc": Mc, "N": N, "z": z, "pol": pol, "propagating_only": bool(propagating_only), "supercell_orders": n * Mc + k}}
+            "settings": {"k": k, "Mc": Mc, "N": N, "z": z, "pol": pol, "aperture_radius": aperture_radius, "film_thickness": film_thickness, "film_eps": [film_eps.real, film_eps.imag], "propagating_only": bool(propagating_only), "supercell_orders": n * Mc + k}}
