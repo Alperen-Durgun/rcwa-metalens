@@ -236,7 +236,7 @@
    }
   ],
   "error": null,
-  "seconds": 3.4,
+  "seconds": 3.6,
   "ok": true
  },
  {
@@ -270,7 +270,7 @@
    }
   ],
   "error": null,
-  "seconds": 3.4,
+  "seconds": 3.5,
   "ok": true
  },
  {
@@ -322,7 +322,7 @@
    }
   ],
   "error": null,
-  "seconds": 6.6,
+  "seconds": 6.5,
   "ok": true
  },
  {
@@ -363,7 +363,7 @@
    }
   ],
   "error": null,
-  "seconds": 18.7,
+  "seconds": 18.9,
   "ok": true
  },
  {
@@ -406,7 +406,7 @@
    }
   ],
   "error": null,
-  "seconds": 1.0,
+  "seconds": 0.7,
   "ok": true
  },
  {
@@ -449,7 +449,7 @@
    }
   ],
   "error": null,
-  "seconds": 8.2,
+  "seconds": 8.3,
   "ok": true
  },
  {
@@ -460,7 +460,7 @@
    "solver2d.solve_rcwa_2d",
    "convmat.convmat2d_li"
   ],
-  "source": "L. Li, JOSA A 14, 2758 (1997), doi:10.1364/JOSAA.14.002758, Table 1 (441 harmonics, unit cell B)",
+  "source": "L. Li, JOSA A 14, 2758 (1997), doi:10.1364/JOSAA.14.002758, Table 1 (441 harmonics, unit cell B); the same values within 1e-3 by FEM in G. Demesy et al., arXiv:1302.1032, sec. 5.3.4.1 (psi = 45 deg in the frame of cell B, i.e. along an axis of our cell A)",
   "params": {
    "cell": "square cell A, 2.5 lam x 2.5 lam, 2 x 2 squares of 1.25 lam",
    "eps_squares": "2.25 / 1",
@@ -510,6 +510,160 @@
   ],
   "error": null,
   "seconds": 8.7,
+  "ok": true
+ },
+ {
+  "id": "C2",
+  "title": "Energy conservation of the 2D solver at high order counts, oblique incidence",
+  "category": "2D grating (exact property)",
+  "modules": [
+   "solver2d.solve_rcwa_2d (full and mirror-symmetric paths)",
+   "layer.check_energy"
+  ],
+  "source": "Poynting theorem: for lossless media R + T = 1 exactly - a necessary condition the 1D solver violated before the TE/TM block split (case G4)",
+  "params": {
+   "checkerboard": "C1 structure, M = 12 (625 orders), theta 20 deg, phi 30 deg",
+   "pillar": "TiO2-like n = 2.4 circle d = 0.25 um, L = 0.375 um, H = 0.6 um on n = 1.457, 0.633 um, M = 15 (961 orders), normal (symmetric path) and theta 25 deg, phi 10 deg"
+  },
+  "checks": [
+   {
+    "quantity": "checkerboard R + T",
+    "value": 1.0000000000000124,
+    "reference": 1.0,
+    "tol": 1e-09,
+    "error": 1.2434497875801753e-14,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "pillar normal R + T",
+    "value": 0.9999999999999576,
+    "reference": 1.0,
+    "tol": 1e-09,
+    "error": -4.241051954068098e-14,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "pillar oblique R + T",
+    "value": 0.9999999999998281,
+    "reference": 1.0,
+    "tol": 1e-09,
+    "error": -1.7186252421197423e-13,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 97.8,
+  "ok": true
+ },
+ {
+  "id": "C3",
+  "title": "Reciprocity of the zeroth transmitted order: rotated absorbing ellipse, both directions",
+  "category": "2D grating (exact property)",
+  "modules": [
+   "solver2d.solve_rcwa_2d (full path, polarization conversion, lossy layer)"
+  ],
+  "source": "Lorentz reciprocity: T(a -> b) from the substrate equals T(b -> a) from the air side for the zeroth order at normal incidence, for any linear reciprocal medium, lossy or not - exact",
+  "params": {
+   "cell": "L = 0.375 um, ellipse 0.28 x 0.14 um rotated 30 deg, n = 3.6 + 0.05i, H = 0.42 um",
+   "media": "substrate n = 1.457 / air",
+   "lam_um": 0.94,
+   "M": 9
+  },
+  "checks": [
+   {
+    "quantity": "T_fwd(x->x) - T_bwd(x->x)",
+    "value": -3.0309088572266774e-14,
+    "reference": 0.0,
+    "tol": 1e-10,
+    "error": -3.0309088572266774e-14,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "T_fwd(x->y) - T_bwd(y->x)",
+    "value": -3.0867669531531305e-13,
+    "reference": 0.0,
+    "tol": 1e-10,
+    "error": -3.0867669531531305e-13,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "T_fwd(y->x) - T_bwd(x->y)",
+    "value": 3.5416114485542494e-13,
+    "reference": 0.0,
+    "tol": 1e-10,
+    "error": 3.5416114485542494e-13,
+    "ok": true,
+    "why": "exact"
+   },
+   {
+    "quantity": "T_fwd(y->y) - T_bwd(y->y)",
+    "value": -4.39648317751562e-14,
+    "reference": 0.0,
+    "tol": 1e-10,
+    "error": -4.39648317751562e-14,
+    "ok": true,
+    "why": "exact"
+   }
+  ],
+  "error": null,
+  "seconds": 22.2,
+  "ok": true
+ },
+ {
+  "id": "C4",
+  "title": "Circular holes in a thin absorbing layer on glass (Schuster et al. 2007), reflected order 0",
+  "category": "2D grating (published)",
+  "modules": [
+   "solver2d.solve_rcwa_2d",
+   "convmat.convmat2d_li (curved lossy boundary)"
+  ],
+  "source": "T. Schuster et al., JOSA A 24, 2880 (2007), doi:10.1364/JOSAA.24.002880 (normal-vector FMM: R0 = 0.24420); G. Demesy et al., arXiv:1302.1032, sec. 5.3.4.1 (FEM: R0 = 0.24415, sum R = 0.26761, sum T = 0.29110; Li FMM 0.24339)",
+  "params": {
+   "period_um": "1.0 x 1.0",
+   "hole": "circle, diameter 0.5 um, air",
+   "layer": "n = 1.75 + 1.5i, 50 nm",
+   "substrate": "n = 1.5",
+   "cover": "air (incident side)",
+   "lam_um": 0.5,
+   "incidence": "normal",
+   "M": "20 (41 x 41 orders)"
+  },
+  "checks": [
+   {
+    "quantity": "R_00",
+    "value": 0.24378189543429007,
+    "reference": 0.24418,
+    "tol": 0.0006,
+    "error": -0.0003981045657099336,
+    "ok": true,
+    "why": "M = 20; Li's rule converges ~1/M^2 for this curved lossy boundary (0.24255, 0.24328, 0.24361, 0.24378 at M = 8, 12, 16, 20)"
+   },
+   {
+    "quantity": "sum R",
+    "value": 0.2677579223536072,
+    "reference": 0.26761,
+    "tol": 0.0006,
+    "error": 0.0001479223536071661,
+    "ok": true,
+    "why": "FEM value; M = 20"
+   },
+   {
+    "quantity": "sum T",
+    "value": 0.2929702272122813,
+    "reference": 0.2911,
+    "tol": 0.003,
+    "error": 0.0018702272122812502,
+    "ok": true,
+    "why": "FEM value; T converges more slowly (0.2950 -> 0.2930 for M 8 -> 20)"
+   }
+  ],
+  "error": null,
+  "seconds": 16.1,
   "ok": true
  },
  {
@@ -610,7 +764,7 @@
    }
   ],
   "error": null,
-  "seconds": 1.3,
+  "seconds": 1.4,
   "ok": true
  },
  {
