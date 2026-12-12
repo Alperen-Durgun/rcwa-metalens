@@ -52,7 +52,7 @@ every 1D and 2D solve records `energy_error` (R + T − 1 for lossless structure
 | Oblique / conical incidence (`angular.py`, `fov_analysis`) | TF1, TF2, TF6, G1-G5 (30°), C1; grcwa cross-check in tests/test_angular.py |
 | Free-space propagation and focal metrics (`FocalField`, `analyze_focus`) | P1, P2 |
 | Material data | M1; `test_sourced_materials_match_independent_formulas` |
-| Lens prediction as a whole (LPA) | Tidy3D V2 small-lens records (report): passes at D 6/f 6 µm for 633 nm TiO2; fails at NA 0.45 for D 10 µm TiO2, 532 nm Si3N4 and 940 nm a-Si, and at NA 0.24 (D 6/f 12 µm) for Si3N4 (focus) and a-Si (FWHM) |
+| Lens prediction as a whole (LPA) | Tidy3D V2 small-lens records (report): passes at D 6/f 6 and D 10/f 10 µm (NA 0.45) for 633 nm TiO2; fails at NA 0.45 for 532 nm Si3N4 and 940 nm a-Si, and at NA 0.24 (D 6/f 12 µm) for Si3N4 (focus) and a-Si (FWHM) |
 | Neighbour correction (`oda.py`) | the same FDTD records: corrected cell field within 0.8 % of the FDTD cell field in focus on six lenses, three of them out of sample (docs/oda.md) |
 
 Not covered by an external reference (no published exact answer exists for them): the LPA lens

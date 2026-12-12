@@ -145,18 +145,19 @@ cells and propagated with our propagator - the like-for-like target of a correct
 | 633 nm TiO2 D 6 / f 6 (studied) | 0.45 | 5.166 | 5.024 | 4.989 | 5.060 | +0.7 % | +3.5 % |
 | 532 nm Si3N4 D 6 / f 6 (studied) | 0.45 | 5.320 | 5.057 | 5.027 | 5.116 | +0.6 % | +5.8 % |
 | 940 nm a-Si D 6 / f 6 (studied) | 0.44 | 4.388 | 4.489 | 4.510 | 4.528 | -0.5 % | -2.7 % |
-| **633 nm TiO2 D 10 / f 10** | 0.45 | 9.382 | 9.160 | 9.139 | 9.094 * | +0.2 % | +2.7 % |
+| **633 nm TiO2 D 10 / f 10** | 0.45 | 9.382 | 9.160 | 9.149 | 9.220 | +0.1 % | +2.5 % |
 | **532 nm Si3N4 D 6 / f 12** | 0.24 | 8.569 | 8.002 | 8.021 | 8.240 | -0.2 % | +6.8 % |
 | **940 nm a-Si D 6 / f 12** | 0.24 | 6.128 | 5.832 | 5.788 | 6.003 | +0.8 % | +5.9 % |
 
-\* 15 FDTD steps per wavelength (the D 6 TiO2 lens moved by -1.1 % from 25 to 15 steps).
+The D 10 / f 10 row uses the 25-step record of 2026-12-13; the earlier 15-step record (FDTD
+focus 9.094 um, cells 9.139 um) is in validation/superseded.
 
 The ring profile of the cell field follows FDTD on the new lenses as well (Si3N4 D 6 / f 12, mean
 phase / relative amplitude per ring: +0.09/0.99, +0.09/0.98, +0.07/1.02, -0.02/1.05, -0.20/0.71;
 FDTD +0.09/1.02, +0.09/1.01, +0.06/1.01, +0.00/1.04, -0.20/0.72). On the a-Si D 6 / f 12 lens the
 FWHM moves from 1139 nm (LPA) to 1234 nm (FDTD 1217 nm).
 
-Against the full FDTD focus the remaining differences are -2.9 to +0.7 % (the +0.7 % is the 15-step record); they come from the rim
+Against the full FDTD focus the remaining differences are -2.9 to -0.7 %; they come from the rim
 (record keys `z_focus_fdtd_nearfield_propagated` vs `z_focus_fdtd_nearfield_cells_only`: +0.16,
 +0.12, +0.37 and +0.30 um for the D 6 / f 6 TiO2, D 6 / f 6 Si3N4, D 6 / f 12 Si3N4 and D 6 / f 12
 a-Si lenses). `include_rim=True` adds the empty cells whose square meets the opening, each solved

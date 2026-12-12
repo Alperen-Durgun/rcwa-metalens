@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed — D 10 / f 10 um TiO2 small-lens record at 25 FDTD steps
+
+* The 15-step record (focus 9.094 um, -3.1 %: failed) is superseded by a 25-step run (6.2 FC):
+  FDTD focus 9.220 um against the LPA 9.382 um (-1.7 %), FWHM 667 vs 686 nm (-2.8 %), relative
+  efficiency 0.850 vs 0.920: passed. 633 nm TiO2 now passes V2 at D 6 and D 10 um (NA 0.45), and
+  the model term of its budget comes from 25-step records only. The neighbour correction gives
+  9.160 um against the FDTD cell field 9.149 um (+0.1 %; LPA +2.5 %).
+
 ### Added — out-of-sample check of the neighbour correction; rim cells (`include_rim`)
 
 * Three lenses not used while developing the correction (633 nm TiO2 D 10 / f 10; new FDTD records

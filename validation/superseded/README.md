@@ -26,3 +26,7 @@ run used its default wavelength.
   outlier also shifted the constant-phase fit (that analysis was then made robust). RCWA is
   converged there (M 9-17), and at 40 steps FDTD agrees. The validation record is
   `../V1r_TiO2_Siefke_633_600_375_square_s40_2026-11-14.json` (same six sizes, 40 steps, passed).
+* `V2_lens_D10_f10_TiO2_Siefke_2026-11-14.json` - the D 10 / f 10 um lens at 15 FDTD steps per
+  wavelength (focus 9.094 um, -3.1 % against the LPA: failed). Superseded by the 25-step run
+  `../V2_lens_D10_f10_s25_TiO2_Siefke_2026-12-13.json` (focus 9.220 um, -1.7 %: passed); on the
+  D 6 lens 15 steps had shortened the FDTD focus by 1.1 % as well.

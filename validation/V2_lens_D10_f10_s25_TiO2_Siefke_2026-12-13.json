@@ -1,0 +1,138 @@
+{
+ "passed": true,
+ "lpa": {
+  "z_focus": 9.382352916102558,
+  "fwhm": 0.6863037762562841,
+  "eff_relative": 0.9268147049705453,
+  "eff_absolute": 0.7924230346934779,
+  "strehl": 0.9557086917336236,
+  "NA": 0.45166896129293815,
+  "fwhm_in_fdtd_plane": 0.6863037762562841,
+  "eff_relative_in_fdtd_plane": 0.9268147049705453,
+  "fwhm_par_in_fdtd_plane": 0.7140947867211622,
+  "eff_relative_Sz_in_fdtd_plane": 0.9195892946540076
+ },
+ "fdtd": {
+  "z_focus": 9.219764462475794,
+  "fwhm": 0.6672372030210314,
+  "eff_relative": 0.8960468338011474,
+  "xy_plane_z": 9.382352916102558,
+  "fwhm_par": 0.7206586826356551,
+  "eff_relative_Sz": 0.8501688667731547,
+  "focal_plane_power_share": 0.9381592782357376
+ },
+ "D": 10.125,
+ "f": 10.0,
+ "L": 0.375,
+ "H": 0.6,
+ "n_sub": 1.4570121246412515,
+ "lam0": 0.633,
+ "shape": "circle",
+ "material": "TiO2_Siefke",
+ "steps": 25,
+ "run_time": 3e-13,
+ "estimated_cost_fc": 6.157434239952993,
+ "aperture": "PEC film, hole radius D/2 + L/2",
+ "tidy3d_version": "2.12.2",
+ "final_decay": 8.58e-06,
+ "diagnostic": {
+  "z_focus_fdtd_nearfield_propagated": 9.28141486607991,
+  "time_sign": 1,
+  "cell_phase_rms_rad": 0.14484952774741927,
+  "cell_profile": [
+   {
+    "r_um": [
+     0.0,
+     1.075
+    ],
+    "rms_phase_err_rad": 0.10145436113039137,
+    "mean_amp_ratio": 1.778534037421517
+   },
+   {
+    "r_um": [
+     1.075,
+     2.15
+    ],
+    "rms_phase_err_rad": 0.15916467248560748,
+    "mean_amp_ratio": 1.7991718811954989
+   },
+   {
+    "r_um": [
+     2.15,
+     3.2249999999999996
+    ],
+    "rms_phase_err_rad": 0.13666377979835745,
+    "mean_amp_ratio": 1.642788657136937
+   },
+   {
+    "r_um": [
+     3.2249999999999996,
+     4.3
+    ],
+    "rms_phase_err_rad": 0.0953246235313791,
+    "mean_amp_ratio": 1.6650911932363348
+   },
+   {
+    "r_um": [
+     4.3,
+     5.375
+    ],
+    "rms_phase_err_rad": 0.1919855616632244,
+    "mean_amp_ratio": 1.3890432133070005
+   }
+  ],
+  "cross_pol_ratio": 0.03730658441781998,
+  "z_focus_lpa_of_fdtd_cells": 9.14903000181476,
+  "z_focus_fdtd_nearfield_cells_only": 9.147828485546386,
+  "rim_power_fraction": 0.048093820716880696,
+  "z_focus_lpa_of_fdtd_cells_lowpass": 9.203519534849017,
+  "cell_profile_lowpass": [
+   {
+    "r_um": [
+     0.0,
+     1.075
+    ],
+    "mean_phase_err_rad": 0.0763453653283559,
+    "rms_phase_err_rad": 0.0855984542137428,
+    "rel_amp": 1.0415022880273141
+   },
+   {
+    "r_um": [
+     1.075,
+     2.15
+    ],
+    "mean_phase_err_rad": 0.11935790358549685,
+    "rms_phase_err_rad": 0.13531842383893114,
+    "rel_amp": 1.0527418134136897
+   },
+   {
+    "r_um": [
+     2.15,
+     3.2249999999999996
+    ],
+    "mean_phase_err_rad": -0.03914940781547415,
+    "rms_phase_err_rad": 0.13590777168002705,
+    "rel_amp": 0.9766830844934536
+   },
+   {
+    "r_um": [
+     3.2249999999999996,
+     4.3
+    ],
+    "mean_phase_err_rad": 0.03646084423756284,
+    "rms_phase_err_rad": 0.11620040869899505,
+    "rel_amp": 0.9693843565857597
+   },
+   {
+    "r_um": [
+     4.3,
+     5.375
+    ],
+    "mean_phase_err_rad": -0.11082581144857105,
+    "rms_phase_err_rad": 0.17866329893575472,
+    "rel_amp": 0.8331589927168929
+   }
+  ],
+  "cell_phase_rms_lowpass_rad": 0.141366609725854
+ }
+}
