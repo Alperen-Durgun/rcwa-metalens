@@ -214,7 +214,9 @@ def _g2b():
 # --------------------------------------------------------------------------- 2D grating (published)
 @case("C1", "Checkerboard crossed grating (Li 1997, example 1), transmitted orders", "2D grating (published)",
       ["solver2d.solve_rcwa_2d", "convmat.convmat2d_li"],
-      "L. Li, JOSA A 14, 2758 (1997), doi:10.1364/JOSAA.14.002758, Table 1 (441 harmonics, unit cell B)",
+      "L. Li, JOSA A 14, 2758 (1997), doi:10.1364/JOSAA.14.002758, Table 1 (441 harmonics, unit cell B); "
+      "the same values within 1e-3 by FEM in G. Demesy et al., arXiv:1302.1032, sec. 5.3.4.1 (psi = 45 deg in "
+      "the frame of cell B, i.e. along an axis of our cell A)",
       {"cell": "square cell A, 2.5 lam x 2.5 lam, 2 x 2 squares of 1.25 lam", "eps_squares": "2.25 / 1",
        "depth_um": 1.0, "lam_um": 1.0, "incidence": "normal, from the eps = 2.25 half-space",
        "exit": "vacuum", "harmonics": "21 x 21 = 441 (M = 10), as in the table"})
@@ -232,6 +234,71 @@ def _c1():
             _check("T B(+-1,0),(0,+-1) = A(+-1,+-1) %", g(1, 1), 12.860, 2e-3, why),
             _check("T B(1,1),(-1,-1) = A(+-2,0) %", g(2, 0), 4.308, 2e-3, why),
             _check("T B(1,-1),(-1,1) = A(0,+-2) %", g(0, 2), 6.196, 2e-3, why)]
+
+
+@case("C2", "Energy conservation of the 2D solver at high order counts, oblique incidence",
+      "2D grating (exact property)", ["solver2d.solve_rcwa_2d (full and mirror-symmetric paths)", "layer.check_energy"],
+      "Poynting theorem: for lossless media R + T = 1 exactly - a necessary condition the 1D solver "
+      "violated before the TE/TM block split (case G4)",
+      {"checkerboard": "C1 structure, M = 12 (625 orders), theta 20 deg, phi 30 deg",
+       "pillar": "TiO2-like n = 2.4 circle d = 0.25 um, L = 0.375 um, H = 0.6 um on n = 1.457, 0.633 um, M = 15 "
+                 "(961 orders), normal (symmetric path) and theta 25 deg, phi 10 deg"})
+def _c2():
+    from .solver2d import solve_rcwa_2d
+    from . import shapes
+    N = 400; x = (np.arange(N) + 0.5) / N * 2.5
+    X, Y = np.meshgrid(x, x, indexing="ij")
+    eps = np.where((X < 1.25) ^ (Y < 1.25), 2.25, 1.0).astype(complex)
+    out = []
+    r = solve_rcwa_2d(1.0, 20.0, 30.0, 2.25, 1.0, 2.5, 2.5, [(eps, 1.0)], 12, 12, pol=(0., 1.))
+    out.append(_check("checkerboard R + T", r["Rtot"] + r["Ttot"], 1.0, 1e-9, "exact"))
+    e = shapes.rasterize("circle", (0.25,), 0.375, 256, n_pillar=2.4, n_bg=1.0)
+    for th, ph, pol, nm in ((0.0, 0.0, (0., 1.), "pillar normal"), (25.0, 10.0, (1., 0.), "pillar oblique")):
+        r = solve_rcwa_2d(0.633, th, ph, 1.457 ** 2, 1.0, 0.375, 0.375, [(e, 0.6)], 15, 15, pol=pol)
+        out.append(_check(f"{nm} R + T", r["Rtot"] + r["Ttot"], 1.0, 1e-9, "exact"))
+    return out
+
+
+@case("C3", "Reciprocity of the zeroth transmitted order: rotated absorbing ellipse, both directions",
+      "2D grating (exact property)", ["solver2d.solve_rcwa_2d (full path, polarization conversion, lossy layer)"],
+      "Lorentz reciprocity: T(a -> b) from the substrate equals T(b -> a) from the air side for the zeroth "
+      "order at normal incidence, for any linear reciprocal medium, lossy or not - exact",
+      {"cell": "L = 0.375 um, ellipse 0.28 x 0.14 um rotated 30 deg, n = 3.6 + 0.05i, H = 0.42 um",
+       "media": "substrate n = 1.457 / air", "lam_um": 0.94, "M": 9})
+def _c3():
+    from .solver2d import solve_rcwa_2d
+    from . import shapes
+    e = shapes.rasterize("ellipse", (0.28, 0.14), 0.375, 256, n_pillar=3.6 + 0.05j, n_bg=1.0, angle=30.0)
+    ns = 1.457; T = {}
+    for d, (er_in, er_out) in (("fwd", (ns ** 2, 1.0)), ("bwd", (1.0, ns ** 2))):
+        for a, pol in (("x", (1., 0.)), ("y", (0., 1.))):
+            r = solve_rcwa_2d(0.94, 0, 0, er_in, er_out, 0.375, 0.375, [(e, 0.42)], 9, 9, pol=pol, symmetry=False)
+            i = r["i0"]; f = np.sqrt(er_out).real / np.sqrt(er_in).real
+            T[d, a, "x"] = abs(r["tx"][i]) ** 2 * f; T[d, a, "y"] = abs(r["ty"][i]) ** 2 * f
+    out = []
+    for a in "xy":
+        for b in "xy":
+            out.append(_check(f"T_fwd({a}->{b}) - T_bwd({b}->{a})", T["fwd", a, b] - T["bwd", b, a], 0.0, 1e-10, "exact"))
+    return out
+
+
+@case("C4", "Circular holes in a thin absorbing layer on glass (Schuster et al. 2007), reflected order 0",
+      "2D grating (published)", ["solver2d.solve_rcwa_2d", "convmat.convmat2d_li (curved lossy boundary)"],
+      "T. Schuster et al., JOSA A 24, 2880 (2007), doi:10.1364/JOSAA.24.002880 (normal-vector FMM: R0 = 0.24420); "
+      "G. Demesy et al., arXiv:1302.1032, sec. 5.3.4.1 (FEM: R0 = 0.24415, sum R = 0.26761, sum T = 0.29110; "
+      "Li FMM 0.24339)",
+      {"period_um": "1.0 x 1.0", "hole": "circle, diameter 0.5 um, air", "layer": "n = 1.75 + 1.5i, 50 nm",
+       "substrate": "n = 1.5", "cover": "air (incident side)", "lam_um": 0.5, "incidence": "normal",
+       "M": "20 (41 x 41 orders)"})
+def _c4():
+    from .solver2d import solve_rcwa_2d
+    from . import shapes
+    e = shapes.rasterize("circle", (0.5,), 1.0, 512, n_pillar=1.0, n_bg=1.75 + 1.5j)
+    r = solve_rcwa_2d(0.5, 0, 0, 1.0, 2.25, 1.0, 1.0, [(e, 0.05)], 20, 20, pol=(0., 1.))
+    why = "M = 20; Li's rule converges ~1/M^2 for this curved lossy boundary (0.24255, 0.24328, 0.24361, 0.24378 at M = 8, 12, 16, 20)"
+    return [_check("R_00", r["R"][r["i0"]], 0.24418, 6e-4, why),
+            _check("sum R", r["Rtot"], 0.26761, 6e-4, "FEM value; M = 20"),
+            _check("sum T", r["Ttot"], 0.29110, 3e-3, "FEM value; T converges more slowly (0.2950 -> 0.2930 for M 8 -> 20)")]
 
 
 # --------------------------------------------------------------------------- propagation (exact)

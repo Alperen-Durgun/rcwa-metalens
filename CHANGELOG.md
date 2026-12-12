@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Added — out-of-sample check of the neighbour correction; rim cells (`include_rim`)
+
+* Three lenses not used while developing the correction (633 nm TiO2 D 10 / f 10; new FDTD records
+  532 nm Si3N4 and 940 nm a-Si D 6 / f 12, NA 0.24): with the aperture film the corrected cell
+  field gives the focus of the FDTD cell field within 0.8 % on all six lenses (LPA 2.7-6.8 %).
+* The remaining difference to the full FDTD focus comes from light through the open rim between
+  the cell grid and the aperture (+0.12 to +0.37 um in FDTD). `include_rim=True` solves the empty
+  rim cells with neighbours and film; right sign, but it overshoots on a low-Fresnel-number lens
+  (+0.65 vs +0.37 um), so the correction stays experimental (docs/oda.md).
+
+### Added — small-lens FDTD records at NA 0.24 (D 6 / f 12 um) for 532 nm Si3N4 and 940 nm a-Si
+
+* Si3N4: focus 8.569 vs 8.240 um (-3.8 %), FWHM -0.7 %, relative efficiency 0.932 vs 0.925.
+  a-Si: focus -2.0 %, FWHM 1139 vs 1217 nm (+6.9 %), efficiency 0.945 vs 0.860. Both fail the
+  V2 acceptance: the LPA error of these platforms is not an NA effect but the lens edge (both
+  lenses have a Fresnel number near 1). The platforms stay at T1.
+
+### Added — energy check in every solve; catalogue cases C2-C4
+
+* `layer.check_energy`: every 1D and 2D result carries `energy_error` (R + T - 1 for lossless
+  structures, None otherwise) and warns above 1e-6. No test or catalogue case triggers it.
+* C2: 2D energy conservation at 625-961 orders (oblique, and the mirror-symmetric path),
+  ~1e-13. C3: Lorentz reciprocity of the zeroth order for an absorbing rotated ellipse, all four
+  polarization pairs, ~1e-13. C4: circular holes in a 50 nm absorbing film on glass (Schuster et
+  al. 2007; FEM by Demesy et al.): R0 0.24378 at M = 20 against 0.24415-0.24420.
+
 ### Added — reference catalogue of published and analytic results (`rcwa/reference.py`)
 
 * 16 cases, each with its source (DOI and table, or the closed-form theory), parameters,

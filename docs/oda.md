@@ -1,18 +1,20 @@
 # Neighbour coupling: overlapping-domain correction (`rcwa/oda.py`) — experimental
 
-**Status: experimental, not a model term.** Two findings:
+**Status: experimental, not a model term.** What is established:
 
-1. The LPA focus error of the small-lens FDTD records sits entirely in the outermost ring of
-   cells, next to the opaque aperture film (section "Where the focus error comes from").
-2. With the film in the supercells (`aperture_radius`), the correction converges in the
-   neighbourhood size for 633 nm TiO2 (k = 2 → 3: focus within 0.01 µm) and brings the focus to
-   within 0.7–0.8 % of FDTD (LPA: 2.1 %); on 532 nm Si3N4 and 940 nm a-Si (k = 2, convergence not
-   checked) the focus error drops from 3.9 % and 3.2 % to 1.2 % or less. The FWHM and the
-   relative efficiency are not corrected (see the tables).
+1. The LPA focus error of the small-lens FDTD records sits in the outermost ring of cells, next to
+   the opaque aperture film (section "Where the focus error comes from").
+2. With the film in the supercells (`aperture_radius`), the corrected aperture field reproduces
+   the FDTD aperture field: on six lenses - three studied, three checked afterwards without any
+   change to the method - the focus it gives agrees within 0.8 % with the focus of the
+   FDTD cell field through the same propagator (LPA: 2.7-6.8 %). It converges in the
+   neighbourhood size (633 nm TiO2: k = 2 -> 3 within 0.01 um).
+3. What it does not yet give is the full FDTD focus: light through the open rim between the cell
+   grid and the circular aperture shifts the FDTD focus by +0.12 to +0.37 um, most for lenses of
+   low Fresnel number. A first rim model (`include_rim`) has the right sign but overshoots
+   (+0.65 um against +0.37 um for the D 6 / f 12 Si3N4 lens).
 
-It is not used by the recipe pipeline or the error budget yet: it has been compared only with the
-three D 6 µm records it was studied on. An out-of-sample check (the D 10 µm TiO2 record) is the
-next step before it can carry a model term.
+It is not used by the recipe pipeline or the error budget until the rim is modelled.
 
 ## Method
 
@@ -131,3 +133,33 @@ Other metrics in the FDTD focal plane (FWHM ⊥ / ∥ in nm, relative efficiency
 
 The FWHM is not improved, and the efficiency gap shrinks only partly (a-Si: 0.157 → 0.110).
 Cost: k = 3 with the film took 170 min for the D 6 µm lens (one solve at a time, about 4 GB).
+
+## Out-of-sample check (three lenses not used while developing the method)
+
+Focus from the exit surface (um). "FDTD cells" is the FDTD near field averaged over the lens
+cells and propagated with our propagator - the like-for-like target of a corrected cell field
+(record key `z_focus_lpa_of_fdtd_cells`). ODA: film, all orders, k = 2, Mc = 2, cells only.
+
+| Lens | NA | LPA | ODA + film | FDTD cells | FDTD | ODA - FDTD cells | LPA - FDTD cells |
+|---|---|---|---|---|---|---|---|
+| 633 nm TiO2 D 6 / f 6 (studied) | 0.45 | 5.166 | 5.024 | 4.989 | 5.060 | +0.7 % | +3.5 % |
+| 532 nm Si3N4 D 6 / f 6 (studied) | 0.45 | 5.320 | 5.057 | 5.027 | 5.116 | +0.6 % | +5.8 % |
+| 940 nm a-Si D 6 / f 6 (studied) | 0.44 | 4.388 | 4.489 | 4.510 | 4.528 | -0.5 % | -2.7 % |
+| **633 nm TiO2 D 10 / f 10** | 0.45 | 9.382 | 9.160 | 9.139 | 9.094 * | +0.2 % | +2.7 % |
+| **532 nm Si3N4 D 6 / f 12** | 0.24 | 8.569 | 8.002 | 8.021 | 8.240 | -0.2 % | +6.8 % |
+| **940 nm a-Si D 6 / f 12** | 0.24 | 6.128 | 5.832 | 5.788 | 6.003 | +0.8 % | +5.9 % |
+
+\* 15 FDTD steps per wavelength (the D 6 TiO2 lens moved by -1.1 % from 25 to 15 steps).
+
+The ring profile of the cell field follows FDTD on the new lenses as well (Si3N4 D 6 / f 12, mean
+phase / relative amplitude per ring: +0.09/0.99, +0.09/0.98, +0.07/1.02, -0.02/1.05, -0.20/0.71;
+FDTD +0.09/1.02, +0.09/1.01, +0.06/1.01, +0.00/1.04, -0.20/0.72). On the a-Si D 6 / f 12 lens the
+FWHM moves from 1139 nm (LPA) to 1234 nm (FDTD 1217 nm).
+
+Against the full FDTD focus the remaining differences are -2.9 to +0.7 % (the +0.7 % is the 15-step record); they come from the rim
+(record keys `z_focus_fdtd_nearfield_propagated` vs `z_focus_fdtd_nearfield_cells_only`: +0.16,
++0.12, +0.37 and +0.30 um for the D 6 / f 6 TiO2, D 6 / f 6 Si3N4, D 6 / f 12 Si3N4 and D 6 / f 12
+a-Si lenses). `include_rim=True` adds the empty cells whose square meets the opening, each solved
+with its neighbours and the film: +0.13 um for the D 6 / f 6 TiO2 lens (k = 1; FDTD +0.16) but
++0.65 um for the D 6 / f 12 Si3N4 lens (k = 2; FDTD +0.37). A cell average is too coarse for a field
+that changes within the half cell between the grid and the aperture edge.

@@ -3,7 +3,7 @@ Combines all steps: k-vectors -> layer eigenmodes -> S-matrix ->
 Redheffer star -> reflection/transmission amplitudes -> diffraction efficiencies.
 """
 import numpy as np
-from .layer import homogeneous_modes, grating_modes, layer_smatrix, rayleigh_safe_scale
+from .layer import homogeneous_modes, grating_modes, layer_smatrix, rayleigh_safe_scale, check_energy
 from .redheffer import redheffer_star
 
 
@@ -97,6 +97,6 @@ def solve_rcwa_1d(lam0, theta_deg, er_ref, er_trn, period, layers, P,
     R = (np.abs(rx) ** 2 + np.abs(ry) ** 2 + np.abs(rz) ** 2) * np.real(np.diag(KZref) / kz_inc)
     T = (np.abs(tx) ** 2 + np.abs(ty) ** 2 + np.abs(tz) ** 2) * np.real(np.diag(KZtrn) / kz_inc)
 
-    return dict(orders=p, R=np.real(R), T=np.real(T),
-                Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
-                zeroth_index=M, i0=M, tx=tx, ty=ty, rx=rx, ry=ry)
+    return check_energy(dict(orders=p, R=np.real(R), T=np.real(T),
+                             Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
+                             zeroth_index=M, i0=M, tx=tx, ty=ty, rx=rx, ry=ry), er_ref, er_trn, layers)

@@ -32,6 +32,26 @@ def decaying_kz(x):
     return np.where(np.imag(s) > 0, -s, s)
 
 
+ENERGY_TOL = 1e-6
+
+
+def check_energy(res, er_ref, er_trn, layers, tol=None):
+    """Energy bookkeeping of a solver result: for a lossless structure (every permittivity real,
+    incident medium included) R + T must be 1. Stores res["energy_error"] (None if lossy) and
+    warns when |R + T - 1| > tol (default ENERGY_TOL): a sign of an ill-conditioned eigensolve
+    (as in reference case G4 before the TE/TM block split) or of an unconverged inverse rule."""
+    import warnings
+    tol = ENERGY_TOL if tol is None else tol
+    lossless = (abs(np.imag(complex(er_ref))) == 0 and abs(np.imag(complex(er_trn))) == 0
+                and all(not np.any(np.imag(np.asarray(e))) for e, _ in layers))
+    err = float(res["Rtot"] + res["Ttot"] - 1.0) if lossless else None
+    res["energy_error"] = err
+    if err is not None and abs(err) > tol:
+        warnings.warn(f"RCWA energy check: lossless structure but R + T - 1 = {err:.2e} "
+                      f"(> {tol:.0e}); the result may be numerically unreliable", stacklevel=3)
+    return res
+
+
 def homogeneous_modes(KX, KY, er, ur=1.0):
     """Eigenmodes of a homogeneous region (W=I, V, KZ)."""
     kx, ky = np.diag(KX), np.diag(KY)                                  # KX, KY are diagonal

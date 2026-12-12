@@ -84,3 +84,16 @@ def test_film_dedup_matches_direct_solve():
         sup = oda._super_job((pad[i:i + 3, j:j + 3],) + common + ((F, 0.1, -1000 + 100j),))[0]
         uni = oda._super_job((np.full((1, 1), S[i, j]),) + common)[0]
         assert abs(np.conj(sup / uni) * d["E0"][i, j] - c["E0_all_orders"][i, j]) < 1e-9
+
+
+def test_rim_cells_leave_the_lens_cells_unchanged():
+    from rcwa import design as dz
+    d = dz.design_lens(LAM, 0.35, H, 1.4, 3.0, material="TiO2_t", n_sub=NS, sizes=dz.default_sizes(0.35, 8))
+    R = d["D_lens"] / 2 + 0.35 / 2
+    a = oda.oda_field(d, k=1, Mc=1, N=N, n_jobs=1, aperture_radius=R)
+    b = oda.oda_field(d, k=1, Mc=1, N=N, n_jobs=1, aperture_radius=R, include_rim=True)
+    assert b["pad"] == 1 and b["E0"].shape[0] == a["E0"].shape[0] + 2
+    inner = b["E0"][1:-1, 1:-1]
+    assert np.allclose(np.where(d["inside"], inner, 0), a["E0"], atol=1e-12)
+    rim = b["cells"] & ~np.pad(d["inside"], 1)
+    assert rim.any() and np.all(np.abs(b["E0"][rim]) > 0)

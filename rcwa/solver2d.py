@@ -8,7 +8,7 @@ and energy conservation.
 """
 import numpy as np
 from .convmat import convmat2d, convmat2d_li
-from .layer import (homogeneous_modes, modes_from_ER, layer_smatrix, rayleigh_safe_scale,
+from .layer import (check_energy, homogeneous_modes, modes_from_ER, layer_smatrix, rayleigh_safe_scale,
                     pq_matrices, modes_from_PQ)
 from .redheffer import redheffer_star
 from . import symmetry as sym
@@ -118,9 +118,9 @@ def _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My
     tz = -(kxv * tx + kyv * ty) / np.diag(KZtrn)
     R = (np.abs(rx) ** 2 + np.abs(ry) ** 2 + np.abs(rz) ** 2) * np.real(np.diag(KZref) / kz_inc)
     T = (np.abs(tx) ** 2 + np.abs(ty) ** 2 + np.abs(tz) ** 2) * np.real(np.diag(KZtrn) / kz_inc)
-    return dict(Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
-                R=np.real(R), T=np.real(T), i0=i0, zeroth_index=i0,
-                tx=tx, ty=ty, rx=rx, ry=ry, orders=(MXf, MYf))
+    return check_energy(dict(Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
+                             R=np.real(R), T=np.real(T), i0=i0, zeroth_index=i0,
+                             tx=tx, ty=ty, rx=rx, ry=ry, orders=(MXf, MYf)), er_ref, er_trn, layers)
 
 
 def _solve_sym(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol, rule):
@@ -227,6 +227,7 @@ def _solve_sym(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My,
     kz_inc = np.sqrt(er_ref)
     R = (np.abs(rx) ** 2 + np.abs(ry) ** 2 + np.abs(rz) ** 2) * np.real(np.diag(KZref) / kz_inc)
     T = (np.abs(tx) ** 2 + np.abs(ty) ** 2 + np.abs(tz) ** 2) * np.real(np.diag(KZtrn) / kz_inc)
-    return dict(Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
-                R=np.real(R), T=np.real(T), i0=i0, zeroth_index=i0,
-                tx=tx, ty=ty, rx=rx, ry=ry, orders=(MXf, MYf), symmetry=True)
+    return check_energy(dict(Rtot=float(np.real(R.sum())), Ttot=float(np.real(T.sum())),
+                             R=np.real(R), T=np.real(T), i0=i0, zeroth_index=i0,
+                             tx=tx, ty=ty, rx=rx, ry=ry, orders=(MXf, MYf), symmetry=True),
+                        er_ref, er_trn, layers)
