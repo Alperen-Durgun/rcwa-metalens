@@ -66,6 +66,7 @@ def _cell_average(r, Lsup, n_cells, lam0, n_exit, z, pol, propagating_only=False
 def _super_job(job):
     (sizes, shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, prop_only) = job[:13]
     film = job[13] if len(job) > 13 else None          # None or (mask (nN x nN), thickness, eps)
+    u = int(job[14]) if len(job) > 14 else 0           # > 0: also return u x u samples of the central cell
     sizes = np.asarray(sizes, float); n = sizes.shape[0]; k = (n - 1) // 2
     eps = np.empty((n * N, n * N), complex)
     for i in range(n):
@@ -79,8 +80,25 @@ def _super_job(job):
     M = n * Mc + k
     p = (0.0, 1.0) if pol == "y" else (1.0, 0.0)
     r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M, pol=p)
-    return (_cell_average(r, n * L, n, lam0, n_exit, z, pol, False, N=N),
-            _cell_average(r, n * L, n, lam0, n_exit, z, pol, True, N=N))
+    avg = (_cell_average(r, n * L, n, lam0, n_exit, z, pol, False, N=N),
+           _cell_average(r, n * L, n, lam0, n_exit, z, pol, True, N=N))
+    return avg + (_cell_samples(r, n * L, n, lam0, n_exit, z, pol, N, u),) if u else avg
+
+
+def _cell_samples(r, Lsup, n_cells, lam0, n_exit, z, pol, N, u):
+    """Transmitted field (solver convention, all orders, evanescent ones decayed to z) at u x u
+    points of the central cell, at the centres of a u x u grid over the cell. Raster coordinates
+    as in _cell_average: the central cell spans [k L - dx/2, (k+1) L - dx/2)."""
+    mx, my = r["orders"]
+    t = np.asarray(r["ty"] if pol == "y" else r["tx"])
+    k0 = 2 * np.pi / lam0; kx = 2 * np.pi * mx / Lsup; ky = 2 * np.pi * my / Lsup
+    kz = np.sqrt((k0 * n_exit) ** 2 - kx ** 2 - ky ** 2 + 0j)
+    kz = np.where(np.imag(kz) < 0, -kz, kz)
+    a = t * np.exp(-1j * np.real(kz) * z - np.abs(np.imag(kz)) * z)
+    L = Lsup / n_cells; k = (n_cells - 1) // 2; dx = L / N
+    xs = k * L - dx / 2 + (np.arange(u) + 0.5) * L / u
+    Ex = np.exp(1j * 2 * np.pi * np.outer(mx, xs) / Lsup); Ey = np.exp(1j * 2 * np.pi * np.outer(my, xs) / Lsup)
+    return np.einsum("m,mi,mj->ij", a, Ex, Ey)
 
 
 def _film_mask(xc, yc, n, L, N, R):
@@ -98,7 +116,8 @@ def _canonical(P):
 
 
 def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
-              aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False):
+              aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False,
+              subsample=0, rim_margin=0.0):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
     ratio (E_super / E_uniform per cell), n_solves, settings).
@@ -113,14 +132,22 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     lens whose square meets the aperture opening (the open rim between the square cell grid and
     the circular aperture), each solved with its real neighbours and the film; their reference
     is the bare substrate (an empty periodic cell). The returned arrays then have one extra cell
-    on every side (out["pad"] = 1) and out["cells"] marks every cell with a field."""
+    on every side (out["pad"] = 1) and out["cells"] marks every cell with a field.
+
+    subsample = u > 0: also return out["fine"], the near field at height z sampled u x u times
+    per cell (all orders; physics convention; cells mirrored back from their deduplicated
+    neighbourhood), normalised per cell like E0 (design t of the cell / uniform supercell), and
+    out["fine_dx"] = L / u. rim_margin (um) extends the rim to the cells over the film within that
+    distance of the opening: light scattered at the lens edge reaches the plane z above the film. Unlike the cell average it keeps the field's variation within a cell,
+    which matters at the aperture edge; propagate it with design.FocalField(fine, L / u, ..., u=1)
+    and add z to the focal distance."""
     lib = design["lib"]
     L, H, lam0 = float(design["L"]), float(lib["H"]), float(design["lam0"])
     n_pillar = complex(lib["n"]); n_sub = float(lib["n_sub"]); n_exit = float(lib.get("n_bg", 1.0))
     shape = lib.get("shape", "circle")
     S = np.asarray(design["size_map"], float); ins = np.asarray(design["inside"], bool)
     E0d = np.asarray(design["E0"], complex)
-    gp = 1 if include_rim else 0
+    gp = (1 + int(np.ceil(rim_margin / L))) if include_rim else 0
     if include_rim and aperture_radius is None:
         raise ValueError("include_rim needs aperture_radius")
     if gp:
@@ -133,7 +160,7 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
         from .design import _atom_t
         from .convention import to_physical as _phys
         XC, YC = np.meshgrid(ci, ci, indexing="ij")
-        near = np.hypot(np.maximum(np.abs(XC) - L / 2, 0), np.maximum(np.abs(YC) - L / 2, 0)) < float(aperture_radius)
+        near = np.hypot(np.maximum(np.abs(XC) - L / 2, 0), np.maximum(np.abs(YC) - L / 2, 0)) < float(aperture_radius) + rim_margin
         rim = near & ~ins
         t_empty = _phys(_atom_t((lam0, L, H, shape, 0.0, 64, n_pillar, n_exit, n_sub, int(lib["M"]))))
         E0d = np.where(rim, t_empty, E0d); cells = ins | rim
@@ -141,24 +168,26 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     jobs, index, cell_key = [], {}, {}
     common = (shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, bool(propagating_only))
     film_eps = complex(film_eps)
+    flips = (lambda A: A, lambda A: A[::-1, :], lambda A: A[:, ::-1], lambda A: A[::-1, ::-1])
+    cell_op = {}
     for i, j in zip(*np.nonzero(cells)):
         P = pad[i:i + n, j:j + n]
-        if aperture_radius is None:
-            key = _canonical(P); rep = (np.array(key).reshape(n, n),)
-        else:
-            F = _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius))
-            if not F.any():
-                key = _canonical(P); rep = (np.array(key).reshape(n, n),)
-            else:                                       # mirror P and its film raster together
-                cands = [(P, F), (P[::-1, :], F[::-1, :]), (P[:, ::-1], F[:, ::-1]), (P[::-1, ::-1], F[::-1, ::-1])]
-                keyed = [(tuple(np.round(a, 9).ravel()) + (np.packbits(b).tobytes(),), a, b) for a, b in cands]
-                key, a, b = min(keyed, key=lambda t: t[0])
-                rep = (a.copy(),)
-        cell_key[(i, j)] = key
+        F = None if aperture_radius is None else _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius))
+        if F is not None and not F.any():
+            F = None
+        cands = []
+        for op, fl in enumerate(flips):
+            key = tuple(np.round(fl(P), 9).ravel())
+            if F is not None:                           # mirror P and its film raster together
+                key = key + (np.packbits(fl(F)).tobytes(),)
+            cands.append((key, op))
+        key, op = min(cands, key=lambda c: c[0])
+        cell_key[(i, j)] = key; cell_op[(i, j)] = op
         if key not in index:
             index[key] = len(jobs)
-            film = () if len(key) == n * n else ((b.copy(), float(film_thickness), film_eps),)
-            jobs.append(rep + common + film)
+            film = None if F is None else (flips[op](F).copy(), float(film_thickness), film_eps)
+            extra = ((film,) if film is not None else ()) if not subsample else (film, int(subsample))
+            jobs.append((flips[op](P).copy(),) + common + extra)
     uniq_sizes = sorted({float(Sz[i, j]) for i, j in zip(*np.nonzero(cells))})
     ujobs = [(np.full((1, 1), s),) + common for s in uniq_sizes]      # periodic single cell = uniform supercell
     if log:
@@ -176,8 +205,15 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
             ratio[i, j] = vals[index[key]][sel] / uni[float(Sz[i, j])]
         ratio = np.conj(ratio)      # solver -> physics convention (a ratio: conj of the solver ratio)
         out[name] = (np.where(cells, E0d * ratio, 0.0), ratio)
+    fine = None
+    if subsample:
+        u = int(subsample); fine = np.zeros((Nc * u, Nc * u), complex)
+        for (i, j), key in cell_key.items():
+            smp = flips[cell_op[(i, j)]](vals[index[key]][2])      # undo the mirror of the representative
+            fine[i * u:(i + 1) * u, j * u:(j + 1) * u] = E0d[i, j] * np.conj(smp / uni[float(Sz[i, j])])
     main = out["prop" if propagating_only else "all"]
     return {"E0": main[0], "ratio": main[1],
             "E0_all_orders": out["all"][0], "E0_propagating": out["prop"][0],
             "n_solves": len(jobs) + len(ujobs), "cells": cells, "pad": gp,
+            "fine": fine, "fine_dx": (L / int(subsample)) if subsample else None,
             "settings": {"k": k, "Mc": Mc, "N": N, "z": z, "pol": pol, "aperture_radius": aperture_radius, "film_thickness": film_thickness, "film_eps": [film_eps.real, film_eps.imag], "propagating_only": bool(propagating_only), "supercell_orders": n * Mc + k}}

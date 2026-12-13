@@ -97,3 +97,19 @@ def test_rim_cells_leave_the_lens_cells_unchanged():
     assert np.allclose(np.where(d["inside"], inner, 0), a["E0"], atol=1e-12)
     rim = b["cells"] & ~np.pad(d["inside"], 1)
     assert rim.any() and np.all(np.abs(b["E0"][rim]) > 0)
+
+
+def test_subsampled_near_field_is_symmetric_and_averages_to_the_cell_field():
+    from rcwa import design as dz
+    d = dz.design_lens(LAM, 0.35, H, 1.4, 3.0, material="TiO2_t", n_sub=NS, sizes=dz.default_sizes(0.35, 8))
+    S = d["size_map"] * d["inside"]
+    assert np.allclose(S, S[::-1, :]) and np.allclose(S, S[:, ::-1])      # the test needs a symmetric lens
+    R = d["D_lens"] / 2 + 0.35 / 2
+    o = oda.oda_field(d, k=1, Mc=1, N=N, n_jobs=1, aperture_radius=R, include_rim=True, subsample=16, z=0.05)
+    F = o["fine"]
+    # deduplicated neighbourhoods are solved once and mirrored back: the field must keep the lens symmetry
+    assert np.allclose(F, F[::-1, :], atol=1e-9 * np.abs(F).max()) and np.allclose(F, F[:, ::-1], atol=1e-9 * np.abs(F).max())
+    Nc = o["E0"].shape[0]
+    avg = F.reshape(Nc, 16, Nc, 16).mean(axis=(1, 3))
+    m = o["cells"]
+    assert np.max(np.abs(avg[m] - o["E0_all_orders"][m])) < 0.02 * np.abs(o["E0_all_orders"][m]).max()

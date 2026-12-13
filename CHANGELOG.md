@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added — sub-cell near field from the neighbour correction (`oda_field(subsample=u, rim_margin=...)`)
+
+* Every supercell also returns its central-cell field at u x u points (all orders, at height z),
+  mirrored back from the deduplicated neighbourhood and normalised like E0; with the rim cells it
+  forms a near-field mosaic propagated like the FDTD near field of the V2 records.
+* Five small lenses at k = 2: focus within -0.1 to +2.9 % of FDTD (LPA -3.1 to +4.0 %), FWHM within
+  5 %, efficiency gap smaller on four of five (Si3N4 D 6 / f 6: 0.865 vs FDTD 0.865, LPA 0.920).
+* The rim term is not converged in the neighbourhood size (sign change from k = 1 to 2 on the
+  a-Si lens): the periodic supercell repeats the edge scattering coherently. Experimental; not
+  used by the pipeline (docs/oda.md).
+
 ### Changed — D 10 / f 10 um TiO2 small-lens record at 25 FDTD steps
 
 * The 15-step record (focus 9.094 um, -3.1 %: failed) is superseded by a 25-step run (6.2 FC):
