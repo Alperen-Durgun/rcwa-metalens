@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added — non-periodic supercells with PML (`rcwa/pml2d.py`), in the neighbour correction (experimental)
+
+* `pml2d.solve_pml`: normal-incidence 2D RCWA with a complex coordinate stretch at the supercell
+  boundary (aperiodic Fourier modal method); field above the structure as Fourier coefficients,
+  point samples and cell averages. Equals the periodic solver without stretch (1e-16) and leaves
+  a uniform slab unchanged (1e-10); removes the coupling to periodic images of an isolated pillar.
+* `oda_field(pml_cells=..., pml_strength=..., pml_edge_only=True)`: edge and rim neighbourhoods
+  solved in a PML frame against a PML reference patch; `$RCWA_ODA_CACHE` stores each solved
+  neighbourhood (interrupted runs resume). Not yet converged on a lens (docs/oda.md).
+
 ### Added — sub-cell near field from the neighbour correction (`oda_field(subsample=u, rim_margin=...)`)
 
 * Every supercell also returns its central-cell field at u x u points (all orders, at height z),

@@ -64,9 +64,44 @@ def _cell_average(r, Lsup, n_cells, lam0, n_exit, z, pol, propagating_only=False
 
 
 def _super_job(job):
+    """Cell average(s) (and samples) of one neighbourhood. With $RCWA_ODA_CACHE set, results are
+    kept on disk under that folder (one file per job), so an interrupted run resumes."""
+    import os
+    cdir = os.environ.get("RCWA_ODA_CACHE")
+    if cdir:
+        import hashlib, pickle
+        h = hashlib.sha256(pickle.dumps(_job_key(job))).hexdigest()[:32]
+        fn = os.path.join(cdir, h + ".pkl")
+        if os.path.exists(fn):
+            with open(fn, "rb") as fh:
+                return pickle.load(fh)
+        out = _super_job_compute(job)
+        os.makedirs(cdir, exist_ok=True)
+        with open(fn + ".tmp", "wb") as fh:
+            pickle.dump(out, fh)
+        os.replace(fn + ".tmp", fn)
+        return out
+    return _super_job_compute(job)
+
+
+def _job_key(job):
+    """Hashable, exact description of a job (arrays as bytes)."""
+    out = []
+    for x in job:
+        if isinstance(x, np.ndarray):
+            out.append((x.shape, str(x.dtype), x.tobytes()))
+        elif isinstance(x, tuple):
+            out.append(_job_key(x))
+        else:
+            out.append(repr(x))
+    return tuple(out)
+
+
+def _super_job_compute(job):
     (sizes, shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, prop_only) = job[:13]
     film = job[13] if len(job) > 13 else None          # None or (mask (nN x nN), thickness, eps)
-    u = int(job[14]) if len(job) > 14 else 0           # > 0: also return u x u samples of the central cell
+    u = int(job[14]) if len(job) > 14 and job[14] else 0   # > 0: also return u x u samples of the central cell
+    pml = job[15] if len(job) > 15 else None           # None or (cells, strength): non-periodic supercell
     sizes = np.asarray(sizes, float); n = sizes.shape[0]; k = (n - 1) // 2
     eps = np.empty((n * N, n * N), complex)
     for i in range(n):
@@ -77,8 +112,18 @@ def _super_job(job):
         layers = [(np.where(mask, eps_f, eps), t_f), (eps, H - t_f)]
     else:
         layers = [(eps, H)]
-    M = n * Mc + k
+    M = int(round(n * Mc)) + k
     p = (0.0, 1.0) if pol == "y" else (1.0, 0.0)
+    if pml:
+        from . import pml2d
+        r = pml2d.solve_pml(lam0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M,
+                            pml=(pml[0] * L, pml[0] * L, pml[1]), pol=p, z=z)
+        comp = "ey" if pol == "y" else "ex"; dx = L / N; x0 = k * L - dx / 2
+        a = pml2d.cell_average(r, x0, x0, L, comp)
+        if not u:
+            return (a, a)
+        xs = x0 + (np.arange(u) + 0.5) * L / u
+        return (a, a, pml2d.sample(r, xs, xs, comp))
     r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M, pol=p)
     avg = (_cell_average(r, n * L, n, lam0, n_exit, z, pol, False, N=N),
            _cell_average(r, n * L, n, lam0, n_exit, z, pol, True, N=N))
@@ -117,7 +162,7 @@ def _canonical(P):
 
 def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
               aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False,
-              subsample=0, rim_margin=0.0):
+              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_edge_only=True):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
     ratio (E_super / E_uniform per cell), n_solves, settings).
@@ -138,7 +183,15 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     per cell (all orders; physics convention; cells mirrored back from their deduplicated
     neighbourhood), normalised per cell like E0 (design t of the cell / uniform supercell), and
     out["fine_dx"] = L / u. rim_margin (um) extends the rim to the cells over the film within that
-    distance of the opening: light scattered at the lens edge reaches the plane z above the film. Unlike the cell average it keeps the field's variation within a cell,
+    distance of the opening: light scattered at the lens edge reaches the plane z above the film.
+
+    pml_cells = w > 0: non-periodic supercells (rcwa/pml2d.py). Every neighbourhood, and the
+    uniform reference patch of (2k+1)^2 identical cells, is surrounded by w empty cells (film
+    continued where it applies) that hold a perfectly matched layer of strength pml_strength, so
+    the neighbourhood is not repeated; the "propagating" variant then equals the all-orders one.
+    pml_edge_only (default): only cells whose padded window reaches the aperture film get the
+    non-periodic frame (that is where a periodic frame repeats the edge scattering); the others
+    keep the periodic supercell, which is converged there and cheaper. Unlike the cell average it keeps the field's variation within a cell,
     which matters at the aperture edge; propagate it with design.FocalField(fine, L / u, ..., u=1)
     and add z to the focal distance."""
     lib = design["lib"]
@@ -169,40 +222,59 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     common = (shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, bool(propagating_only))
     film_eps = complex(film_eps)
     flips = (lambda A: A, lambda A: A[::-1, :], lambda A: A[:, ::-1], lambda A: A[::-1, ::-1])
-    cell_op = {}
+    cell_op, cell_mode = {}, {}
     for i, j in zip(*np.nonzero(cells)):
-        P = pad[i:i + n, j:j + n]
-        F = None if aperture_radius is None else _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius))
+        P0 = pad[i:i + n, j:j + n]
+        mode = "per"
+        if pml_cells:
+            Pp = np.pad(P0, pml_cells)
+            Fp = None if aperture_radius is None else _film_mask(ci[i], ci[j], Pp.shape[0], L, N, float(aperture_radius))
+            # non-periodic frame where the edge is in reach (film in the padded window), or everywhere
+            if not pml_edge_only or (Fp is not None and Fp.any()):
+                mode = "pml"
+        P = Pp if mode == "pml" else P0
+        F = None if aperture_radius is None else (Fp if mode == "pml" else _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius)))
         if F is not None and not F.any():
             F = None
         cands = []
         for op, fl in enumerate(flips):
-            key = tuple(np.round(fl(P), 9).ravel())
+            key = (mode,) + tuple(np.round(fl(P), 9).ravel())
             if F is not None:                           # mirror P and its film raster together
                 key = key + (np.packbits(fl(F)).tobytes(),)
             cands.append((key, op))
         key, op = min(cands, key=lambda c: c[0])
-        cell_key[(i, j)] = key; cell_op[(i, j)] = op
+        cell_key[(i, j)] = key; cell_op[(i, j)] = op; cell_mode[(i, j)] = mode
         if key not in index:
             index[key] = len(jobs)
             film = None if F is None else (flips[op](F).copy(), float(film_thickness), film_eps)
-            extra = ((film,) if film is not None else ()) if not subsample else (film, int(subsample))
+            if mode == "pml":
+                extra = (film, int(subsample), (int(pml_cells), float(pml_strength)))
+            else:
+                extra = ((film,) if film is not None else ()) if not subsample else (film, int(subsample))
             jobs.append((flips[op](P).copy(),) + common + extra)
-    uniq_sizes = sorted({float(Sz[i, j]) for i, j in zip(*np.nonzero(cells))})
-    ujobs = [(np.full((1, 1), s),) + common for s in uniq_sizes]      # periodic single cell = uniform supercell
+    uniq = sorted({(cell_mode[c], float(Sz[c])) for c in cell_key})
+    ujobs = []
+    for mode, sz in uniq:
+        if mode == "pml":   # the uniform reference: a (2k+1)^2 patch of the size, in the same PML frame
+            ujobs.append((np.pad(np.full((n, n), sz), pml_cells),) + common + (None, 0, (int(pml_cells), float(pml_strength))))
+        else:
+            ujobs.append((np.full((1, 1), sz),) + common)          # periodic single cell = uniform supercell
     if log:
-        log(f"ODA: {int(cells.sum())} cells ({int((cells & ~ins).sum())} rim), {len(jobs)} distinct {n}x{n} neighbourhoods, {len(ujobs)} sizes, Mc = {Mc}")
+        npml = sum(m == "pml" for m in cell_mode.values())
+        log(f"ODA: {int(cells.sum())} cells ({int((cells & ~ins).sum())} rim, {npml} non-periodic), {len(jobs)} distinct "
+            f"{n}x{n} neighbourhoods, {len(ujobs)} references, Mc = {Mc}")
     from .design import resolve_jobs
     nj = min(resolve_jobs(n_jobs), max(1, len(jobs)))
     vals = parallel_map(_super_job, jobs + ujobs, n_jobs=nj)
-    uni = dict(zip(uniq_sizes, [v[0] for v in vals[len(jobs):]]))
+    uni_m = dict(zip(uniq, [v[0] for v in vals[len(jobs):]]))
+    uni = {c: uni_m[(cell_mode[c], float(Sz[c]))] for c in cell_key}
     # the uniform reference is its zeroth order alone either way (the other orders vanish or
     # carry sinc(integer) = 0 weight), so both variants share it
     out = {}
     for sel, name in ((0, "all"), (1, "prop")):
         ratio = np.ones_like(S, complex)
         for (i, j), key in cell_key.items():
-            ratio[i, j] = vals[index[key]][sel] / uni[float(Sz[i, j])]
+            ratio[i, j] = vals[index[key]][sel] / uni[(i, j)]
         ratio = np.conj(ratio)      # solver -> physics convention (a ratio: conj of the solver ratio)
         out[name] = (np.where(cells, E0d * ratio, 0.0), ratio)
     fine = None
@@ -210,7 +282,7 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
         u = int(subsample); fine = np.zeros((Nc * u, Nc * u), complex)
         for (i, j), key in cell_key.items():
             smp = flips[cell_op[(i, j)]](vals[index[key]][2])      # undo the mirror of the representative
-            fine[i * u:(i + 1) * u, j * u:(j + 1) * u] = E0d[i, j] * np.conj(smp / uni[float(Sz[i, j])])
+            fine[i * u:(i + 1) * u, j * u:(j + 1) * u] = E0d[i, j] * np.conj(smp / uni[(i, j)])
     main = out["prop" if propagating_only else "all"]
     return {"E0": main[0], "ratio": main[1],
             "E0_all_orders": out["all"][0], "E0_propagating": out["prop"][0],

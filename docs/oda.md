@@ -202,3 +202,29 @@ themselves are converged (k = 2 -> 3 within 0.01 um for TiO2). Removing the arte
 non-periodic supercells (absorbing layers at the supercell boundary, as in the aperiodic Fourier
 modal method) or larger neighbourhoods for the edge cells only (k = 3 costs about 2 min and 4 GB
 per neighbourhood).
+
+## Non-periodic supercells (`rcwa/pml2d.py`, `oda_field(pml_cells=1)`) - in progress
+
+To remove the periodic repetition of the edge scattering, `pml2d.solve_pml` is a 2D RCWA with
+perfectly matched layers as a complex coordinate stretch at the supercell boundary (aperiodic
+Fourier modal method: Lalanne & Silberstein, Opt. Lett. 25, 1092 (2000); Silberstein et al.,
+JOSA A 18, 2865 (2001); Hugonin & Lalanne, JOSA A 22, 1844 (2005)): d/dx -> (1/s_x) d/dx with
+s = 1 + i a (d/w)^2 in a layer of width w, so K_x becomes [[1/s_x]] K_x and every homogeneous
+region is solved as an eigenproblem (the gap and half-space modes are cached per supercell size).
+
+Checks (tests/test_pml2d.py): with a = 0 it is the periodic solver (difference 1e-16); a uniform
+slab is unchanged by the PML (1e-10). Isolation: one TiO2-like pillar in the middle of a
+supercell of 5 and of 7 cells - the cell-averaged field above it is 0.049+0.570i and
+-0.224+0.493i in a periodic supercell (the images 5 and 7 cells away still couple), but
+0.037+0.593i and 0.029+0.594i with the PML (a = 3, w = one cell).
+
+In `oda_field`, `pml_cells = 1` surrounds a neighbourhood by one empty cell (film continued)
+holding the PML; with `pml_edge_only` (default) only cells whose window reaches the aperture film
+are solved this way, against a reference patch of (2k+1)^2 identical cells in the same frame.
+`$RCWA_ODA_CACHE` keeps every solved neighbourhood on disk, so long runs resume.
+
+Status: not yet converged. On the 633 nm TiO2 D 6 / f 6 lens at k = 1 the focus is 4.81 um at
+Mc = 2 (every cell non-periodic) and 4.91 um at Mc = 1.5 (edge cells only), against FDTD 5.06 um;
+the rim part of the shift is +0.08 / +0.10 um (FDTD +0.16). k = 2 costs about 5 min per
+neighbourhood (1089 orders, ~3.5 GB) on a 2-core machine - about 7 h per lens - and has not
+been completed yet.
