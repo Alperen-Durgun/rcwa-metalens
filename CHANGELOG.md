@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed — neighbour correction: rim cells non-periodic, lens cells periodic (`pml_scope="rim"`)
+
+* Default PML scope is now the rim cells only; the lens cells keep the periodic supercell
+  (converged there; a PML frame cut their neighbourhood and moved their focus).
+* Five small lenses (k = 2): all meet the V2 acceptance (focus -2.0 to +1.8 %, FWHM -1.3 to
+  +2.5 %); the LPA meets it on one. Rim focus shift within 0.11 um of FDTD on every lens (mean
+  error 0.05 um, half the periodic frame's). Efficiency still off on the f 12 lenses; k = 3 and
+  the D 10 lens not run; still experimental (docs/oda.md).
+
 ### Added — non-periodic supercells with PML (`rcwa/pml2d.py`), in the neighbour correction (experimental)
 
 * `pml2d.solve_pml`: normal-incidence 2D RCWA with a complex coordinate stretch at the supercell

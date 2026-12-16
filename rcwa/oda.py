@@ -162,7 +162,7 @@ def _canonical(P):
 
 def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
               aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False,
-              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_edge_only=True):
+              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_scope="rim"):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
     ratio (E_super / E_uniform per cell), n_solves, settings).
@@ -189,9 +189,10 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     uniform reference patch of (2k+1)^2 identical cells, is surrounded by w empty cells (film
     continued where it applies) that hold a perfectly matched layer of strength pml_strength, so
     the neighbourhood is not repeated; the "propagating" variant then equals the all-orders one.
-    pml_edge_only (default): only cells whose padded window reaches the aperture film get the
-    non-periodic frame (that is where a periodic frame repeats the edge scattering); the others
-    keep the periodic supercell, which is converged there and cheaper. Unlike the cell average it keeps the field's variation within a cell,
+    pml_scope: which cells get the non-periodic frame - "rim" (default: the rim cells outside the
+    lens, whose light comes from the edge scattering a periodic frame repeats; the lens cells keep
+    the periodic supercell, converged there), "edge" (every cell whose padded window reaches the
+    aperture film) or "all". "rim" matched FDTD best (docs/oda.md). Unlike the cell average it keeps the field's variation within a cell,
     which matters at the aperture edge; propagate it with design.FocalField(fine, L / u, ..., u=1)
     and add z to the focal distance."""
     lib = design["lib"]
@@ -229,8 +230,8 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
         if pml_cells:
             Pp = np.pad(P0, pml_cells)
             Fp = None if aperture_radius is None else _film_mask(ci[i], ci[j], Pp.shape[0], L, N, float(aperture_radius))
-            # non-periodic frame where the edge is in reach (film in the padded window), or everywhere
-            if not pml_edge_only or (Fp is not None and Fp.any()):
+            if (pml_scope == "all" or (pml_scope == "edge" and Fp is not None and Fp.any())
+                    or (pml_scope == "rim" and not ins[i, j])):
                 mode = "pml"
         P = Pp if mode == "pml" else P0
         F = None if aperture_radius is None else (Fp if mode == "pml" else _film_mask(ci[i], ci[j], n, L, N, float(aperture_radius)))

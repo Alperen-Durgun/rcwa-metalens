@@ -219,7 +219,7 @@ supercell of 5 and of 7 cells - the cell-averaged field above it is 0.049+0.570i
 0.037+0.593i and 0.029+0.594i with the PML (a = 3, w = one cell).
 
 In `oda_field`, `pml_cells = 1` surrounds a neighbourhood by one empty cell (film continued)
-holding the PML; with `pml_edge_only` (default) only cells whose window reaches the aperture film
+holding the PML; `pml_scope` chooses which cells: "edge" puts every cell whose window reaches the aperture film
 are solved this way, against a reference patch of (2k+1)^2 identical cells in the same frame.
 `$RCWA_ODA_CACHE` keeps every solved neighbourhood on disk, so long runs resume.
 
@@ -228,3 +228,35 @@ Mc = 2 (every cell non-periodic) and 4.91 um at Mc = 1.5 (edge cells only), agai
 the rim part of the shift is +0.08 / +0.10 um (FDTD +0.16). k = 2 costs about 5 min per
 neighbourhood (1089 orders, ~3.5 GB) on a 2-core machine - about 7 h per lens - and has not
 been completed yet.
+
+## Hybrid: lens cells periodic, rim cells non-periodic (`pml_scope="rim"`, default)
+
+Solving the lens cells near the edge in a PML frame cuts their neighbourhood two cells into the
+lens and moved their focus (D 6 / f 6 TiO2, k = 2: lens cells 5.034 um against 4.980 periodic and
+4.944 FDTD), while the rim, whose light is what the periodic frame repeats, came out right. The
+default therefore solves the lens cells in the periodic frame (converged there) and only the rim
+cells outside the lens in the PML frame (reference: an empty patch, i.e. the bare substrate).
+k = 2, Mc = 2, u = 16, z = 0.05 um, PML one cell wide, a = 3 (focus um / FWHM nm / relative
+efficiency S_z):
+
+| Lens | LPA | periodic sub-cell | **hybrid** | FDTD | hybrid - FDTD (focus, FWHM) |
+|---|---|---|---|---|---|
+| 633 nm TiO2 D 6 / f 6 | 5.167 / 654 / 0.918 | 5.089 / 634 / 0.845 | **5.151 / 638 / 0.854** | 5.060 / 631 / 0.861 | +1.8 %, +1.1 % |
+| 532 nm Si3N4 D 6 / f 6 | 5.321 / 558 / 0.920 | 5.112 / 543 / 0.865 | **5.107 / 544 / 0.871** | 5.116 / 551 / 0.865 | -0.2 %, -1.3 % |
+| 940 nm a-Si D 6 / f 6 | 4.389 / 873 / 0.946 | 4.659 / 838 / 0.848 | **4.436 / 844 / 0.824** | 4.528 / 850 / 0.789 | -2.0 %, -0.7 % |
+| 532 nm Si3N4 D 6 / f 12 | 8.569 / 838 / 0.932 | 8.376 / 836 / 0.950 | **8.308 / 832 / 0.956** | 8.240 / 832 / 0.925 | +0.8 %, 0.0 % |
+| 940 nm a-Si D 6 / f 12 | 6.128 / 1139 / 0.945 | 6.133 / 1275 / 0.923 | **6.047 / 1248 / 0.940** | 6.003 / 1217 / 0.860 | +0.7 %, +2.5 % |
+
+All five lenses meet the V2 acceptance (focus within 3 %, FWHM within 5 %); the LPA meets it on
+one. Mean focus error 1.1 % (LPA 3.1 %, periodic sub-cell 1.5 %).
+
+The rim part of the focus shift (full minus lens cells) against FDTD: +0.17 / +0.16, +0.15 / +0.12,
+-0.01 / +0.06, +0.47 / +0.37, +0.33 / +0.30 um (periodic frame: +0.11, +0.16, +0.22, +0.54,
++0.42 um) - the mean error halves (0.05 against 0.11 um), the largest is 0.10 um. The rim power share is lower than in FDTD on four lenses (2.8-6.0 % against 4.7-9.6 %).
+
+Limits that remain: the relative efficiency is not corrected on the two f 12 lenses (0.956 and
+0.940 against FDTD 0.925 and 0.860); against the FDTD near field propagated with the same
+propagator (record key z_focus_fdtd_nearfield_propagated) the focus differs by -2.5 to +0.9 %;
+k = 3 has not been run for the hybrid; the D 10 / f 10 lens has not been run. Cost: the rim
+neighbourhoods dominate (about 5 min each at 1089 orders); 25 min to 2 h per lens on a 4-thread
+PC with the cache.
