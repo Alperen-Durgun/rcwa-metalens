@@ -39,3 +39,7 @@ numerics:
 # field_of_view:                 # optional: off-axis performance with the RCWA response of every
 #   angles_deg: [5, 10, 15, 20]  # used pillar size at each field angle (rcwa/angular.py); 0 is added
 #   pol: TE                      # TE (E along y) or TM; plane of incidence x-z
+# high_fidelity:                 # optional, experimental: neighbour-corrected prediction next to the
+#   enabled: true                # LPA (docs/recipe_pipeline.md); 0.5-3 h for 200-700 pillars
+#   k: 2
+#   max_pillars: 800

@@ -180,6 +180,8 @@ def test_recipe_spec_from_front_matter():
     assert s["field_of_view"]["angles_deg"] == [5.0, 10.0] and s["tolerance"] == {"sigma_nm": 2.0}
     from rcwa.recipe_run import load_spec
     load_spec(s)                                             # a valid specification
+    h = R._recipe_spec({"D_lens": "6", "f": "6", "high_fidelity": "evet", "hf_k": "1"}, "x")
+    assert h["high_fidelity"] == {"enabled": True, "k": 1} and load_spec(h)["high_fidelity"]["enabled"] is True
 
 
 def test_project_dir_vault_names(tmp_path, monkeypatch):

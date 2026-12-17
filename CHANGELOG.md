@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added — optional high-fidelity prediction in the recipe pipeline (`high_fidelity` in the specification)
+
+* `recipe_run.high_fidelity`: neighbour correction with the aperture film, sub-cell near field and
+  rim cells in the PML frame; focus, FWHM and relative efficiency next to the LPA values in R5 and
+  in `recipe.json` (`performance_high_fidelity`). Experimental: no effect on the trust level or the
+  budget; lenses above `max_pillars` (default 800) are skipped. Request notes: `high_fidelity: true`.
+* Independent check on the D 10 / f 10 um TiO2 lens (25-step FDTD record, never used while the
+  method was developed): focus 9.314 vs 9.220 um (+1.0 %; LPA +1.8 %), FWHM 671/721 vs 667/721 nm,
+  relative efficiency 0.849 vs 0.850 (LPA 0.920). All six lenses now meet the V2 acceptance with
+  this model (LPA: two of six).
+* Specification values of type bool are accepted (`true` / `false`).
+
 ### Changed — neighbour correction: rim cells non-periodic, lens cells periodic (`pml_scope="rim"`)
 
 * Default PML scope is now the rim cells only; the lens cells keep the periodic supercell

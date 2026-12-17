@@ -14,7 +14,9 @@
    low Fresnel number. A first rim model (`include_rim`) has the right sign but overshoots
    (+0.65 um against +0.37 um for the D 6 / f 12 Si3N4 lens).
 
-It is not used by the recipe pipeline or the error budget until the rim is modelled.
+It is offered by the recipe pipeline as an optional, experimental second prediction
+(`high_fidelity` in the specification, docs/recipe_pipeline.md); it does not enter the trust level
+or the error budget until a k = 3 convergence check.
 4. A sub-cell near field (`subsample`, with the rim cells) predicts focus, FWHM and efficiency
    together and is the closest full model so far (section "Sub-cell near field with the rim"),
    but its rim contribution is not converged in the neighbourhood size.
@@ -246,9 +248,15 @@ efficiency S_z):
 | 940 nm a-Si D 6 / f 6 | 4.389 / 873 / 0.946 | 4.659 / 838 / 0.848 | **4.436 / 844 / 0.824** | 4.528 / 850 / 0.789 | -2.0 %, -0.7 % |
 | 532 nm Si3N4 D 6 / f 12 | 8.569 / 838 / 0.932 | 8.376 / 836 / 0.950 | **8.308 / 832 / 0.956** | 8.240 / 832 / 0.925 | +0.8 %, 0.0 % |
 | 940 nm a-Si D 6 / f 12 | 6.128 / 1139 / 0.945 | 6.133 / 1275 / 0.923 | **6.047 / 1248 / 0.940** | 6.003 / 1217 / 0.860 | +0.7 %, +2.5 % |
+| **633 nm TiO2 D 10 / f 10** (independent check) | 9.382 / 686 / 0.920 | - | **9.314 / 671 / 0.849** | 9.220 / 667 / 0.850 | +1.0 %, +0.6 % |
 
-All five lenses meet the V2 acceptance (focus within 3 %, FWHM within 5 %); the LPA meets it on
-one. Mean focus error 1.1 % (LPA 3.1 %, periodic sub-cell 1.5 %).
+The D 10 / f 10 lens (673 cells, 25-step FDTD record) was run only after the method was fixed:
+focus +1.0 % (+0.4 % against the FDTD near field through the same propagator), FWHM 671/721 nm
+against 667/721 nm, relative efficiency 0.849 against 0.850 (LPA 0.920); lens cells alone 9.149
+against 9.148 um; rim shift +0.17 against +0.13 um, rim power 4.2 against 4.8 %.
+
+All six lenses meet the V2 acceptance (focus within 3 %, FWHM within 5 %); the LPA meets it on
+two. Mean focus error 1.1 % (LPA 2.8 %).
 
 The rim part of the focus shift (full minus lens cells) against FDTD: +0.17 / +0.16, +0.15 / +0.12,
 -0.01 / +0.06, +0.47 / +0.37, +0.33 / +0.30 um (periodic frame: +0.11, +0.16, +0.22, +0.54,
@@ -257,6 +265,6 @@ The rim part of the focus shift (full minus lens cells) against FDTD: +0.17 / +0
 Limits that remain: the relative efficiency is not corrected on the two f 12 lenses (0.956 and
 0.940 against FDTD 0.925 and 0.860); against the FDTD near field propagated with the same
 propagator (record key z_focus_fdtd_nearfield_propagated) the focus differs by -2.5 to +0.9 %;
-k = 3 has not been run for the hybrid; the D 10 / f 10 lens has not been run. Cost: the rim
+k = 3 has not been run for the hybrid. Cost: the rim
 neighbourhoods dominate (about 5 min each at 1089 orders); 25 min to 2 h per lens on a 4-thread
 PC with the cache.

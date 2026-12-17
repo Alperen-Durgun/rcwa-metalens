@@ -53,6 +53,8 @@ SPEC_FIELDS = {
                   "index_dn": (float, 0.02, False), "n_trial": (int, 10, False), "seed": (int, 0, False)},
     "numerics": {"M": (int, 9, False), "n_sizes": (int, 20, False)},
     "field_of_view": {"angles_deg": (list, None, False), "pol": (str, "TE", False)},
+    "high_fidelity": {"enabled": (bool, False, False), "k": (int, 2, False), "Mc": (float, 2.0, False),
+                      "subsample": (int, 16, False), "max_pillars": (int, 800, False)},
 }
 # Single-parameter, C4-symmetric pillars (polarization-independent at normal incidence; the size is
 # the diameter or the side). Two-parameter shapes (rect, ellipse, cross) need size errors and DRC
@@ -65,6 +67,10 @@ class SpecError(ValueError):
 
 
 def _coerce(key, typ, val):
+    if typ is bool:
+        if not isinstance(val, bool):
+            raise SpecError(f"{key}: expected true or false, got {val!r}")
+        return val
     if typ is float:
         if isinstance(val, bool) or not isinstance(val, (int, float)):
             raise SpecError(f"{key}: expected a number, got {val!r}")
@@ -457,6 +463,8 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
     if res["field_of_view"] is not None:
         res["field_of_view"]["oblique_records"] = vrec["V1a"]
 
+    res["performance_high_fidelity"] = high_fidelity(d, spec["high_fidelity"], log=log)
+
     log("[7/10] process window")
     sc = bud["scenarios"]; b = tol["bias_nm"]
 
@@ -510,6 +518,63 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
     res["trust"] = {"level": level, "checks": checks, "next_level_needs": missing}
     res["status"] = "ok"
     return _finish(res, spec, out_dir, validation_dir, pkg_root, log)
+
+
+HF_Z = 0.05          # near-field plane above the pillar tops (um), as the FDTD V2 records
+
+
+def high_fidelity(d, hf, log=print, n_jobs=1):
+    """Optional high-fidelity prediction (experimental; docs/oda.md): neighbour correction with
+    the aperture film, sub-cell near field, rim cells in a non-periodic (PML) frame. Assumes an
+    opaque aperture of radius D/2 + L/2 around the lens, as in the V2 FDTD records. Not used for
+    the trust level or the error budget. Returns None when disabled, a dict with "skipped" when
+    the lens is too large, else the metrics with the LPA values for comparison."""
+    if not hf or not hf.get("enabled"):
+        return None
+    n_cells = int(np.asarray(d["inside"]).sum())
+    if n_cells > hf["max_pillars"]:
+        return {"skipped": f"{n_cells} pillars > max_pillars {hf['max_pillars']} (cost grows with the pillar count; "
+                           "about 0.5-3 h for 200-700 pillars on a 4-thread PC)"}
+    import time
+    from . import oda
+    log(f"  high-fidelity prediction: neighbour correction k = {hf['k']}, Mc = {hf['Mc']}, {n_cells} pillars "
+        "(set $RCWA_ODA_CACHE to keep solved neighbourhoods)")
+    t0 = time.time()
+    L = float(d["L"]); u = int(hf["subsample"])
+    o = oda.oda_field(d, k=int(hf["k"]), Mc=float(hf["Mc"]), z=HF_Z, n_jobs=n_jobs, aperture_radius=d["D_lens"] / 2 + L / 2,
+                      include_rim=True, subsample=u, pml_cells=1, pml_scope="rim")
+    F = o["fine"]; dd = {**d, "E0": F, "L": L / u}
+    a = dz.analyze_focus(dd, u=1, nz=NZ)
+    v = dz.analyze_focus_vector(dd, u=1, z=a["z_focus"])
+    lens = np.kron(np.pad(np.asarray(d["inside"], bool), o["pad"]), np.ones((u, u), bool))
+    return {"model": ("neighbour correction (overlapping domains, k = %d, Mc = %g) with the aperture film, sub-cell "
+                      "near field at z = %.2f um, rim cells in a PML frame; experimental - not used for the trust "
+                      "level or the error budget (docs/oda.md)" % (hf["k"], hf["Mc"], HF_Z)),
+            "settings": dict(hf), "aperture_radius_um": float(d["D_lens"] / 2 + L / 2),
+            "z_focus_um": float(a["z_focus"]) + HF_Z, "fwhm_um": float(v["fwhm_perp"]), "fwhm_par_um": float(v["fwhm_par"]),
+            "eff_relative": float(v["eff_relative_Sz"]),
+            "rim_power_share": float(np.sum(np.abs(F[~lens]) ** 2) / np.sum(np.abs(F) ** 2)),
+            "n_solves": int(o["n_solves"]), "seconds": round(time.time() - t0, 1),
+            "validation": ("six small lenses against FDTD (docs/oda.md): focus -2.0 to +1.8 %, FWHM within 2.5 %, "
+                           "relative efficiency within 0.04 on five of six")}
+
+
+def _hf_section(h, pf):
+    if h is None:
+        return ""
+    if "skipped" in h:
+        return f"### High-fidelity prediction (experimental)\n\nNot computed: {h['skipped']}.\n"
+    rows = [("Focus (um)", pf["z_focus_um"], h["z_focus_um"], "%.3f"),
+            ("FWHM perp. to E (nm)", pf["fwhm_um"] * 1000, h["fwhm_um"] * 1000, "%.0f"),
+            ("FWHM par. to E (nm)", pf["fwhm_par_um"] * 1000, h["fwhm_par_um"] * 1000, "%.0f"),
+            ("rel. efficiency", pf["eff_relative"], h["eff_relative"], "%.3f")]
+    t = ["### High-fidelity prediction (experimental)\n",
+         f"{h['model']}. Opaque aperture of radius {h['aperture_radius_um']:.3f} um assumed. {h['validation']}. "
+         f"{h['n_solves']} supercell solves, {h['seconds']:.0f} s.\n",
+         "| | LPA | high fidelity |", "|---|---|---|"]
+    t += [f"| {n} | {fmt % a} | {fmt % b} |" for n, a, b, fmt in rows]
+    t.append(f"\nLight through the open rim between the cell grid and the aperture: {h['rim_power_share']*100:.1f} % of the near-field power.\n")
+    return "\n".join(t)
 
 
 def _display_path(path, root):
@@ -744,6 +809,8 @@ def render_report(res):
         w("Error budget: **not computed**; the numbers above carry no error bars.\n")
     else:
         w(_budget_section(pf["error_budget"]))
+    if res.get("performance_high_fidelity") is not None:
+        w(_hf_section(res["performance_high_fidelity"], pf))
     if res.get("field_of_view"):
         w(_fov_section(res["field_of_view"]))
     w("## R6 Process window\n")

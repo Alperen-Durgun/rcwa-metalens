@@ -127,6 +127,7 @@ f: 20
 # height / period: optional, default the validated cell 0.60 / 0.375 um
 # shape, substrate, drc_profile, sidewall_deg, sigma_nm, bias_nm, index_dn, n_trial, seed,
 # M, n_sizes, fov_angles ("5, 10, 15"), fov_pol, jobs: optional, as in the specification
+# high_fidelity: true (or evet), hf_k, hf_max_pillars: optional high-fidelity prediction (below)
 ---
 ```
 
@@ -140,3 +141,20 @@ note and no second `report.md`.
 `$RCWA_PROJECT_DIR` may point at a vault project folder (one with `Deneyler/`): its folder names
 (`Deneyler/`, `Raporlar/`, `Simulasyonlar/`) are then used, so the code can live outside the vault
 and a launcher in the vault sets the variable for the run.
+
+## High-fidelity prediction (optional, experimental)
+
+```yaml
+high_fidelity: {enabled: true, k: 2, Mc: 2.0, subsample: 16, max_pillars: 800}
+```
+
+adds a second prediction of focus, FWHM and relative efficiency next to the LPA values in R5
+(`recipe.json`: `performance_high_fidelity`): the neighbour correction of `rcwa/oda.py` with the
+aperture film, the sub-cell near field and the rim cells in a non-periodic (PML) frame
+(docs/oda.md). It assumes an opaque aperture of radius D/2 + L/2 around the lens, as in the V2
+FDTD records. On six small lenses (three platforms, NA 0.24-0.45; one never used while the method
+was developed) it agreed with FDTD within -2.0 to +1.8 % in focus and 2.5 % in FWHM, where the
+LPA was off by up to 4 % and 6 %. It is experimental: it does not change the trust level or the
+error budget, and its cost grows with the pillar count (about 0.5-3 h for 200-700 pillars on a
+4-thread PC; lenses above `max_pillars` are skipped). Set `$RCWA_ODA_CACHE` to a folder to keep
+the solved neighbourhoods, so an interrupted or repeated run resumes.

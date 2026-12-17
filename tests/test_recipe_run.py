@@ -35,6 +35,7 @@ def test_spec_defaults_and_normalization():
     assert s["fabrication"]["drc_profile"] == "recipe_search_default" and s["fabrication"]["sidewall_deg"] == 90.0
     assert s["tolerance"] == {"sigma_nm": 3.0, "bias_nm": 4.0, "index_dn": 0.02, "n_trial": 10, "seed": 0}
     assert s["numerics"] == {"M": 9, "n_sizes": 20}
+    assert s["high_fidelity"] == {"enabled": False, "k": 2, "Mc": 2.0, "subsample": 16, "max_pillars": 800}
     assert isinstance(s["lens"]["diameter_um"], float)
     assert BASE["lens"] == {"diameter_um": 4.0, "focal_um": 6.0}           # input not modified
 
@@ -45,6 +46,7 @@ def test_spec_defaults_and_normalization():
     ({"colour": "red"}, "unknown key(s) colour"),
     ({"wavelength_um": "0.633"}, "expected a number"),
     ({"wavelength_um": True}, "expected a number"),
+    ({"high_fidelity": {"enabled": "yes"}}, "expected true or false"),
     ({"tolerance": {"n_trial": 2.5}}, "expected an integer"),
     ({"wavelength_um": -1.0}, "must be > 0"),
     ({"tolerance": {"sigma_nm": -1.0}}, "sigma_nm must be >= 0"),
@@ -326,3 +328,17 @@ def test_square_recipe_end_to_end(tmp_path):
     assert r["library"]["coverage_2pi"] > 1.0
     rep = (tmp_path / "sq" / "report.md").read_text(encoding="utf-8")
     assert "sharp corners" in rep and "Shape square" in rep
+
+
+def test_high_fidelity_prediction_and_report_section():
+    from rcwa import design as dz
+    d = dz.design_lens(0.633, 0.35, 0.6, 1.4, 3.0, material="TiO2_t", n_sub=1.457, sizes=dz.default_sizes(0.35, 8))
+    assert rr.high_fidelity(d, {"enabled": False}) is None
+    sk = rr.high_fidelity(d, {"enabled": True, "k": 1, "Mc": 1.0, "subsample": 4, "max_pillars": 3})
+    assert "skipped" in sk and "max_pillars" in sk["skipped"]
+    h = rr.high_fidelity(d, {"enabled": True, "k": 1, "Mc": 1.0, "subsample": 4, "max_pillars": 800}, log=lambda *_: None)
+    assert 0 < h["z_focus_um"] < 1.5 * 3.0 and 0 < h["eff_relative"] <= 1 and 0 < h["rim_power_share"] < 0.5
+    pf = {"z_focus_um": 3.0, "fwhm_um": 0.5, "fwhm_par_um": 0.5, "eff_relative": 0.9}
+    sec = rr._hf_section(h, pf)
+    assert "High-fidelity prediction (experimental)" in sec and "| Focus (um) |" in sec
+    assert "Not computed" in rr._hf_section(sk, pf)
