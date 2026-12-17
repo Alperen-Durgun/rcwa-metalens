@@ -268,3 +268,24 @@ propagator (record key z_focus_fdtd_nearfield_propagated) the focus differs by -
 k = 3 has not been run for the hybrid. Cost: the rim
 neighbourhoods dominate (about 5 min each at 1089 orders); 25 min to 2 h per lens on a 4-thread
 PC with the cache.
+
+## First recipe run with the high-fidelity mode: 633 nm TiO2 D 10 / f 20 um (no FDTD record)
+
+The recipe `Reçete_01_-_TiO2_633nm_D10_f20` (577 pillars, NA 0.25) was rerun with
+`high_fidelity.enabled = true` (k = 2, Mc = 2, u = 16; 215 supercell solves, 13246 s on the
+4-thread PC). This is a model-to-model comparison, not a validation: there is no FDTD record for
+this lens yet.
+
+| | LPA | high fidelity | difference |
+|---|---|---|---|
+| Focus (um) | 16.327 | 16.176 | -0.9 % |
+| FWHM perp. / par. to E (nm) | 1111 / 1126 | 1096 / 1154 | -1.4 % / +2.5 % |
+| Relative efficiency (S_z) | 0.936 | 0.904 | -0.032 |
+| Rim power share | - | 3.3 % | |
+
+At this NA the two predictions differ by less than the spread of the hybrid against FDTD on the
+six lenses above (focus -2.0 to +1.8 %, FWHM within 2.5 %, efficiency within 0.04 on five of
+six), so the run cannot tell which one is closer to the real lens. The efficiency drop is the
+largest difference but is of the same size as that spread. A 25-step FDTD run of this lens
+(`examples/20_lens_fdtd_aperture.py --D 10 --f 20 --steps 25 --tag s25`) is estimated at
+10.5 FlexCredit (upper bound; early shutoff usually bills less).

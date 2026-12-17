@@ -13,6 +13,9 @@
   relative efficiency 0.849 vs 0.850 (LPA 0.920). All six lenses now meet the V2 acceptance with
   this model (LPA: two of six).
 * Specification values of type bool are accepted (`true` / `false`).
+* First recipe run with the mode (TiO2 D 10 / f 20 um, NA 0.25, no FDTD record): focus 16.176 vs
+  16.327 um (LPA), FWHM 1096/1154 vs 1111/1126 nm, relative efficiency 0.904 vs 0.936, rim power
+  3.3 %; the differences are within the model's spread against FDTD (docs/oda.md).
 
 ### Changed — neighbour correction: rim cells non-periodic, lens cells periodic (`pml_scope="rim"`)
 
