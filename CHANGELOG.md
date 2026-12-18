@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.0 (2026-12-18)
+
+Reference catalogue, neighbour correction (high-fidelity mode: experimental, not converged in k), seven V2 FDTD
+lenses, job layer, local service and a first browser interface. Entries newest first:
+
 ### Found — the neighbour correction is not converged in k; the rim deficit sits outside the aperture
 
 * `examples/41_oda_k_convergence.py`: on six cells of the TiO2 D 6 / f 6 lens the step from k = 2
