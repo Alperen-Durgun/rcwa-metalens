@@ -269,23 +269,24 @@ k = 3 has not been run for the hybrid. Cost: the rim
 neighbourhoods dominate (about 5 min each at 1089 orders); 25 min to 2 h per lens on a 4-thread
 PC with the cache.
 
-## First recipe run with the high-fidelity mode: 633 nm TiO2 D 10 / f 20 um (no FDTD record)
+## First recipe run with the high-fidelity mode: 633 nm TiO2 D 10 / f 20 um (second independent check)
 
-The recipe `Reçete_01_-_TiO2_633nm_D10_f20` (577 pillars, NA 0.25) was rerun with
-`high_fidelity.enabled = true` (k = 2, Mc = 2, u = 16; 215 supercell solves, 13246 s on the
-4-thread PC). This is a model-to-model comparison, not a validation: there is no FDTD record for
-this lens yet.
+The recipe `Reçete_01_-_TiO2_633nm_D10_f20` (577 pillars, NA 0.25) was rerun with `high_fidelity.enabled = true`
+(k = 2, Mc = 2, u = 16; 215 supercell solves, 13246 s on the 4-thread PC). The prediction was
+written down first; the 25-step FDTD record
+(`validation/V2_lens_D10_f20_s25_TiO2_Siefke_2026-12-18.json`, 10.46 FlexCredit) was run
+afterwards, so this is a second check the method was not tuned on.
 
-| | LPA | high fidelity | difference |
-|---|---|---|---|
-| Focus (um) | 16.327 | 16.176 | -0.9 % |
-| FWHM perp. / par. to E (nm) | 1111 / 1126 | 1096 / 1154 | -1.4 % / +2.5 % |
-| Relative efficiency (S_z) | 0.936 | 0.904 | -0.032 |
-| Rim power share | - | 3.3 % | |
+| | LPA | high fidelity | FDTD | LPA - FDTD | high fidelity - FDTD |
+|---|---|---|---|---|---|
+| Focus (um) | 16.327 | 16.176 | 15.923 | +2.5 % | +1.6 % |
+| FWHM perp. to E (nm) | 1111 | 1096 | 1113 | -0.2 % | -1.5 % |
+| FWHM par. to E (nm) | 1126 | 1154 | 1157 | -2.7 % | -0.3 % |
+| Relative efficiency (S_z) | 0.936 | 0.904 | 0.889 | +0.047 | +0.015 |
+| Rim power share | - | 3.3 % | 5.2 % | | |
 
-At this NA the two predictions differ by less than the spread of the hybrid against FDTD on the
-six lenses above (focus -2.0 to +1.8 %, FWHM within 2.5 %, efficiency within 0.04 on five of
-six), so the run cannot tell which one is closer to the real lens. The efficiency drop is the
-largest difference but is of the same size as that spread. A 25-step FDTD run of this lens
-(`examples/20_lens_fdtd_aperture.py --D 10 --f 20 --steps 25 --tag s25`) is estimated at
-10.5 FlexCredit (upper bound; early shutoff usually bills less).
+Both models meet the V2 acceptance on this lens (focus within 3 %, FWHM within 5 %); the LPA only
+just. The high-fidelity mode is closer on focus and efficiency and cuts the efficiency error to a
+third; against the FDTD near field propagated with the same propagator (16.043 um) its focus differs
+by +0.8 %. As on the other lenses it gives less power to the rim than FDTD (3.3 against 5.2 %).
+The FDTD FWHM is read in the monitor plane at the LPA focus (16.327 um), 0.4 um past the FDTD focus.

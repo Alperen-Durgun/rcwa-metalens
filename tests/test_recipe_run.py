@@ -282,7 +282,10 @@ def test_recipe_with_repository_records(tmp_path):
     nom = eb["nominal"]; pw = r["process_window"]
     worst = max(abs(row["eff_absolute"] - nom["eff_absolute"]) for row in pw["size_bias"])
     assert eb["terms"]["fabrication_bias"]["eff_absolute"] == pytest.approx(worst, abs=1e-12)
-    rel = max(abs(x["fdtd_focus"] - x["lpa_focus"]) / x["lpa_focus"] for x in v2)
+    # only records whose lens NA is at least the recipe NA enter the model term (budget.model_term)
+    used = [x for x in v2 if x["file"] in eb["model"]["files"]]
+    assert used and all(x["NA"] + 1e-3 >= r["design"]["NA"] for x in used)
+    rel = max(abs(x["fdtd_focus"] - x["lpa_focus"]) / x["lpa_focus"] for x in used)
     assert eb["terms"]["model"]["z_focus"] == pytest.approx(rel * nom["z_focus"], rel=1e-12)
     # vector focal plane: perpendicular FWHM equals the scalar one, the parallel one is wider
     assert pf["fwhm_um"] == pytest.approx(pf["scalar"]["fwhm_um"], rel=2e-3) and pf["fwhm_par_um"] > pf["fwhm_um"]
