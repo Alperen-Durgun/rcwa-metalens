@@ -87,7 +87,8 @@ def test_service_endpoints(tmp_path):
     pytest.importorskip("fastapi"); pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
     from rcwa.service import create_app
-    c = TestClient(create_app(str(tmp_path)))
+    vdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "validation")
+    c = TestClient(create_app(str(tmp_path), validation_dir=vdir))     # CI installs the package outside the clone
     assert c.get("/health").json()["ok"]
     page = c.get("/")
     assert page.status_code == 200 and "<title>rcwa-metalens</title>" in page.text and "/schema/recipe-spec" in page.text

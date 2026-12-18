@@ -65,9 +65,10 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
     from .recipe_run import SCHEMA
 
     store = JobStore(root, max_parallel=max_parallel)
-    if validation_dir == "auto":
-        cand = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "validation")
-        validation_dir = cand if os.path.isdir(cand) else None
+    if validation_dir == "auto":                # a clone (package next to validation/) or the working folder
+        cands = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "validation"),
+                 os.path.join(os.getcwd(), "validation")]
+        validation_dir = next((c for c in cands if os.path.isdir(c)), None)
     app = FastAPI(title="rcwa-metalens", version=__version__)
     app.state.store = store
     if pump_seconds:                            # waiting jobs start even when nobody polls
