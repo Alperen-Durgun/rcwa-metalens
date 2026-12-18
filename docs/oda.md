@@ -308,5 +308,54 @@ Proposed rule before the mode may replace the LPA term in the error budget (not 
 3. The rim power share is within a factor 1.5 of FDTD on those lenses, or its effect on the focus
    is bounded separately.
 
-Status: 2 holds only for TiO2 recipes with NA <= 0.245 (the D 10 / f 20 and D 10 / f 10 lenses);
-1 is being run (TiO2 D 6 / f 6); 3 fails on six of seven lenses (3.3 against 5.2 % on D 10 / f 20).
+Status (2026-12-18): 2 holds only for TiO2 recipes with NA <= 0.245 (the D 10 / f 20 and D 10 / f 10
+lenses); 1 is not met (next section); 3 holds inside the aperture but not above the film outside it
+(section after next).
+
+## Convergence in k: not reached at k = 2 (lens cells)
+
+A full k = 3 run of the D 6 / f 6 lens was stopped after 1.5 h on the 4-thread PC without a
+single finished rim neighbourhood (7 x 7 cells, 35 x 35 orders in a PML frame); with 88
+neighbourhoods it would take days. `examples/41_oda_k_convergence.py` checks the lens cells
+instead: the corrected ratio t_super / t_uniform of single cells (periodic frame, no film,
+Mc = 2) at k = 1, 2, 3, six distinct cells of the TiO2 D 6 / f 6 lens:
+
+| Cell (from the centre) | r (um) | k = 1 | k = 2 | k = 3 | \|r2 - r1\| | \|r3 - r2\| |
+|---|---|---|---|---|---|---|
+| (0, 0) | 0.00 | 1.046 + 0.039i | 1.012 - 0.019i | 1.038 + 0.031i | 0.067 | 0.056 |
+| (2, 0) | 0.75 | 1.055 + 0.065i | 1.114 + 0.037i | 1.018 - 0.072i | 0.065 | 0.146 |
+| (2, 2) | 1.06 | 1.037 + 0.107i | 1.000 + 0.083i | 1.134 + 0.113i | 0.044 | 0.138 |
+| (3, 0) | 1.13 | 1.001 + 0.094i | 1.094 + 0.385i | 1.174 + 0.126i | 0.305 | 0.271 |
+| (4, 0) | 1.50 | 0.864 + 0.171i | 0.592 + 0.405i | 0.522 + 0.346i | 0.359 | 0.091 |
+| (3, 3) | 1.59 | 0.844 + 0.095i | 0.844 + 0.107i | 0.638 + 0.070i | 0.012 | 0.210 |
+
+The step from k = 2 to k = 3 is as large as the step from k = 1 to k = 2 (larger on three of six
+cells): the per-cell correction has not converged in k. The agreement with FDTD on seven lenses
+is therefore empirical - per-cell errors that partly average out in the focus - and not a
+converged result. Consequences: the mode stays out of the trust level and the budget; a converged
+correction needs either much cheaper solves (roadmap phase 2) or a formulation without the
+artificial period of the supercell.
+
+## Where the rim power goes
+
+FDTD near field at z = 0.05 um against the high-fidelity sub-cell field, as a share of the power
+in the plane (scripts in `workspace/pml_runs/`, they need the FDTD data files, which are not in
+the repository):
+
+| Lens | over the lens cells, FDTD / model | open rim inside the aperture | above the film outside the aperture |
+|---|---|---|---|
+| TiO2 D 6 / f 6 | 0.952 / 0.951 | 0.020 / 0.028 | 0.028 / 0.020 |
+| Si3N4 D 6 / f 6 | 0.946 / 0.972 | 0.021 / 0.017 | 0.033 / 0.010 |
+| a-Si D 6 / f 6 | 0.907 / 0.941 | 0.046 / 0.036 | 0.047 / 0.022 |
+| Si3N4 D 6 / f 12 | 0.953 / 0.970 | 0.022 / 0.018 | 0.026 / 0.012 |
+| a-Si D 6 / f 12 | 0.904 / 0.940 | 0.050 / 0.042 | 0.046 / 0.017 |
+| TiO2 D 10 / f 10 | 0.952 / 0.958 | 0.025 / 0.029 | 0.023 / 0.013 |
+
+Inside the aperture the model's rim power is within a factor 1.4 of FDTD (0.8 to 1.4). The
+deficit is above the opaque film outside the aperture: FDTD has 2.3 to 4.7 %, the model 1.0 to
+2.2 %, because its sub-cell grid ends about one cell beyond the aperture (the FDTD monitor
+extends 1 um beyond the lens). That light is not negligible for the focus: propagating the FDTD
+near field with and without it moves the focus by +0.003 to +0.12 um on the TiO2 and Si3N4
+lenses and by -0.17 um on both a-Si lenses (up to 3.7 %). A run with the rim widened by
+`rim_margin = 0.75` um (two more rings of cells over the film) on the Si3N4 D 6 / f 6 lens is in
+progress.

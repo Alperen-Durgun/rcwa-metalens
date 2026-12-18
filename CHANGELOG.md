@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Found — the neighbour correction is not converged in k; the rim deficit sits outside the aperture
+
+* `examples/41_oda_k_convergence.py`: on six cells of the TiO2 D 6 / f 6 lens the step from k = 2
+  to k = 3 in the corrected cell transmission is as large as the step from k = 1 to k = 2. The
+  agreement of the high-fidelity mode with FDTD is empirical; it stays out of the trust level. A
+  full k = 3 lens is days on a 4-thread PC.
+* Rim power: inside the aperture the model agrees with FDTD within a factor 1.4; above the film
+  outside the aperture it has about half of FDTD's power because its grid ends one cell beyond the
+  aperture, and that light moves the FDTD focus by up to 3.7 % (a-Si). `docs/oda.md`.
+
 ### Added — browser interface on the local service (roadmap phase 4, first version)
 
 * `rcwa/webui/index.html`, served at `/` by `rcwa-metalens serve`: recipe form generated from the
