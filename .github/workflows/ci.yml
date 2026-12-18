@@ -57,8 +57,8 @@ jobs:
       - name: Fabrication-round and neighbour-correction tests
         run: pytest tests/test_calibration.py tests/test_oda.py
 
-      - name: Job layer and local service (roadmap phase 3)
-        run: pytest tests/test_jobs.py
+      - name: Job layer, local service and run monitor (roadmap phase 3)
+        run: pytest tests/test_jobs.py tests/test_runs.py
 
       - name: End-to-end tests (all 27 generators, CLI, note workflow)
         run: pytest tests/test_experiments.py
