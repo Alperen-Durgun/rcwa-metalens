@@ -1,0 +1,85 @@
+{
+ "description": "Neighbour-correction (high-fidelity mode) predictions for the V2 FDTD lenses, written before (independent: true) or while (false) the method was developed. Values from the runs documented in docs/oda.md; z_focus from the lens exit (um), FWHM in um, relative efficiency by power flow (S_z).",
+ "settings": {
+  "k": 2,
+  "Mc": 2.0,
+  "subsample": 16,
+  "z_um": 0.05,
+  "pml_cells": 1,
+  "pml_strength": 3.0,
+  "pml_scope": "rim",
+  "aperture_film_um": 0.1
+ },
+ "entries": [
+  {
+   "record": "V2_lens_D6_f6_TiO2_Siefke_2026-11-14.json",
+   "independent": false,
+   "z_focus": 5.150832474428242,
+   "fwhm": 0.6377980883216552,
+   "fwhm_par": 0.6691147912317367,
+   "eff_relative": 0.8540675886395676,
+   "rim_power_share": 0.048584842598285015,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D6_f6_SiN532_Si3N4_Luke_2026-12-09.json",
+   "independent": false,
+   "z_focus": 5.107296638975713,
+   "fwhm": 0.5440356406903504,
+   "fwhm_par": 0.5676377332079268,
+   "eff_relative": 0.8711728027409473,
+   "rim_power_share": 0.027534438898407877,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D6_f6_aSi940_aSi_Pierce_2026-12-09.json",
+   "independent": false,
+   "z_focus": 4.43609157865179,
+   "fwhm": 0.844116632715006,
+   "fwhm_par": 1.0453719804026957,
+   "eff_relative": 0.8240317523523694,
+   "rim_power_share": 0.058654704829731806,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D6_f12_SiN532_Si3N4_Luke_2026-12-12.json",
+   "independent": false,
+   "z_focus": 8.307571869717533,
+   "fwhm": 0.8321762901261167,
+   "fwhm_par": 0.8511431693264917,
+   "eff_relative": 0.9556624455518438,
+   "rim_power_share": 0.03046119766256596,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D6_f12_aSi940_aSi_Pierce_2026-12-12.json",
+   "independent": false,
+   "z_focus": 6.046897254385289,
+   "fwhm": 1.2481733546874034,
+   "fwhm_par": 1.2902498033029939,
+   "eff_relative": 0.9399074052971711,
+   "rim_power_share": 0.05962060737809263,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D10_f10_s25_TiO2_Siefke_2026-12-13.json",
+   "independent": true,
+   "z_focus": 9.313509314432011,
+   "fwhm": 0.6706432177783088,
+   "fwhm_par": 0.72102414716397,
+   "eff_relative": 0.8485246840872661,
+   "rim_power_share": 0.04204157262111704,
+   "fwhm_plane": "FDTD monitor plane"
+  },
+  {
+   "record": "V2_lens_D10_f20_s25_TiO2_Siefke_2026-12-18.json",
+   "independent": true,
+   "z_focus": 16.175983784570448,
+   "fwhm": 1.0958294308998076,
+   "fwhm_par": 1.1537083552538676,
+   "eff_relative": 0.9040621266648321,
+   "rim_power_share": 0.03317883963286434,
+   "fwhm_plane": "own focus (recipe high-fidelity mode)"
+  }
+ ]
+}

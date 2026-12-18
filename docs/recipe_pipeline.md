@@ -152,9 +152,11 @@ adds a second prediction of focus, FWHM and relative efficiency next to the LPA 
 (`recipe.json`: `performance_high_fidelity`): the neighbour correction of `rcwa/oda.py` with the
 aperture film, the sub-cell near field and the rim cells in a non-periodic (PML) frame
 (docs/oda.md). It assumes an opaque aperture of radius D/2 + L/2 around the lens, as in the V2
-FDTD records. On six small lenses (three platforms, NA 0.24-0.45; one never used while the method
-was developed) it agreed with FDTD within -2.0 to +1.8 % in focus and 2.5 % in FWHM, where the
-LPA was off by up to 4 % and 6 %. It is experimental: it does not change the trust level or the
+FDTD records. On seven small lenses (three platforms, NA 0.24-0.45; two never used while the
+method was developed) it agreed with FDTD within 2.0 % in focus, 2.5 % / 3.3 % in FWHM and 0.08
+in relative efficiency, where the LPA was off by up to 4.0 %, 6.5 % / 8.6 % and 0.16. The report
+quotes this spread for the lenses whose NA is at least the recipe's (`budget.hf_model_term`, data
+in `validation/neighbour_correction.json`). It is experimental: it does not change the trust level or the
 error budget, and its cost grows with the pillar count (about 0.5-3 h for 200-700 pillars on a
 4-thread PC; lenses above `max_pillars` are skipped). Set `$RCWA_ODA_CACHE` to a folder to keep
 the solved neighbourhoods, so an interrupted or repeated run resumes.

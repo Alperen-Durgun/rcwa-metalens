@@ -4,6 +4,7 @@ Run:  python tests/test_experiments.py     (pytest works too)
 Everything is written to a temporary project folder; nothing touches the repository.
 """
 import os, sys, tempfile
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _TMP = tempfile.mkdtemp(prefix="rcwa_test_")
 os.environ["RCWA_PROJECT_DIR"] = _TMP              # must be set before rcwa.experiments is imported
@@ -105,6 +106,7 @@ def test_cli_name_option_writes_report():
     assert os.path.isfile(os.path.join(R.SIM, "named_run.png")) and os.path.isfile(os.path.join(R.SIM, "named_run.md"))
 
 
+@pytest.mark.slow
 def test_console_output_survives_cp1252():
     """Windows regression: with a cp1252 (non-UTF-8) stdout — the default when output is
     redirected — the command line must still print its Greek letters and check marks."""

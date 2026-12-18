@@ -84,6 +84,56 @@ def model_term(records, NA):
     return out
 
 
+HF_FILE = "neighbour_correction.json"
+
+
+def hf_model_term(vdir, NA=None):
+    """Deviation of the high-fidelity (neighbour-correction) prediction from the V2 FDTD records,
+    read from vdir/neighbour_correction.json (docs/oda.md). Same NA rule as model_term: a lens
+    enters when its NA is at least NA (None: all). Returns None when no lens applies, else
+    {"files", "n_independent", "metrics": {m: {max_abs, mean_signed, relative, n}},
+    "lpa_metrics": the same statistics of the LPA on the same records}. Platform-independent on
+    purpose: the correction is a method, and per platform there are only one to three lenses."""
+    import json
+    import os
+    path = os.path.join(vdir, HF_FILE) if vdir else None
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        hf = json.load(f)
+    rows = []
+    for e in hf.get("entries", []):
+        rp = os.path.join(vdir, e["record"])
+        if not os.path.isfile(rp):
+            continue
+        with open(rp, encoding="utf-8") as f:
+            rec = json.load(f)
+        lp, fd = rec.get("lpa", {}), rec.get("fdtd", {})
+        if NA is not None and (lp.get("NA") is None or NA > lp["NA"] + 1e-3):
+            continue
+        rows.append((e, lp, fd))
+    if not rows:
+        return None
+    pairs = {"z_focus": ("z_focus", "z_focus", "z_focus", True), "fwhm": ("fwhm", "fwhm_in_fdtd_plane", "fwhm", True),
+             "fwhm_par": ("fwhm_par", "fwhm_par_in_fdtd_plane", "fwhm_par", True),
+             "eff_relative": ("eff_relative", "eff_relative_Sz_in_fdtd_plane", "eff_relative_Sz", False)}
+
+    def stats(which):
+        out = {}
+        for m, (kh, kl, kf, rel) in pairs.items():
+            dv = []
+            for e, lp, fd in rows:
+                p_ = e.get(kh) if which == "hf" else lp.get(kl)
+                if p_ is None or fd.get(kf) is None:
+                    continue
+                dv.append((p_ - fd[kf]) / fd[kf] if rel else p_ - fd[kf])
+            out[m] = None if not dv else {"max_abs": float(max(abs(v) for v in dv)), "mean_signed": float(np.mean(dv)),
+                                          "relative": rel, "n": len(dv)}
+        return out
+    return {"files": [e["record"] for e, _, _ in rows], "n_independent": sum(bool(e.get("independent")) for e, _, _ in rows),
+            "metrics": stats("hf"), "lpa_metrics": stats("lpa")}
+
+
 def error_budget(d, v2_records=(), dn=0.02, bias_nm=4.0, sigma_nm=3.0, n_trial=10, seed=0, n_jobs=None):
     """Error budget of design d (see module docstring). v2_records: the matching V2 items of
     recipe_run.find_validation_records. Returns dict(nominal, scenarios, terms, model, total,

@@ -463,7 +463,7 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
     if res["field_of_view"] is not None:
         res["field_of_view"]["oblique_records"] = vrec["V1a"]
 
-    res["performance_high_fidelity"] = high_fidelity(d, spec["high_fidelity"], log=log)
+    res["performance_high_fidelity"] = high_fidelity(d, spec["high_fidelity"], log=log, validation_dir=validation_dir)
 
     log("[7/10] process window")
     sc = bud["scenarios"]; b = tol["bias_nm"]
@@ -523,12 +523,14 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
 HF_Z = 0.05          # near-field plane above the pillar tops (um), as the FDTD V2 records
 
 
-def high_fidelity(d, hf, log=print, n_jobs=1):
+def high_fidelity(d, hf, log=print, n_jobs=1, validation_dir=None):
     """Optional high-fidelity prediction (experimental; docs/oda.md): neighbour correction with
     the aperture film, sub-cell near field, rim cells in a non-periodic (PML) frame. Assumes an
     opaque aperture of radius D/2 + L/2 around the lens, as in the V2 FDTD records. Not used for
     the trust level or the error budget. Returns None when disabled, a dict with "skipped" when
-    the lens is too large, else the metrics with the LPA values for comparison."""
+    the lens is too large, else the metrics with the LPA values for comparison and, when
+    validation_dir holds neighbour_correction.json, the measured spread of this model against
+    FDTD on the lenses with an NA at least this lens's NA (budget.hf_model_term)."""
     if not hf or not hf.get("enabled"):
         return None
     n_cells = int(np.asarray(d["inside"]).sum())
@@ -555,8 +557,24 @@ def high_fidelity(d, hf, log=print, n_jobs=1):
             "eff_relative": float(v["eff_relative_Sz"]),
             "rim_power_share": float(np.sum(np.abs(F[~lens]) ** 2) / np.sum(np.abs(F) ** 2)),
             "n_solves": int(o["n_solves"]), "seconds": round(time.time() - t0, 1),
-            "validation": ("six small lenses against FDTD (docs/oda.md): focus -2.0 to +1.8 %, FWHM within 2.5 %, "
-                           "relative efficiency within 0.04 on five of six")}
+            "validation": _hf_validation_text(validation_dir, float(d["NA"]))}
+
+
+def _hf_validation_text(vdir, NA):
+    from . import budget
+    t = budget.hf_model_term(vdir, NA=NA)
+    if t is None:
+        return "no FDTD comparison of this model at an NA of at least %.3f" % NA
+    m, lm = t["metrics"], t["lpa_metrics"]
+
+    def pc(x):
+        return "-" if x is None else "%.1f %%" % (100 * x["max_abs"])
+    eff = "-" if m["eff_relative"] is None else "%.3f" % m["eff_relative"]["max_abs"]
+    leff = "-" if lm["eff_relative"] is None else "%.3f" % lm["eff_relative"]["max_abs"]
+    return ("against FDTD on %d small lenses with NA >= %.3f (%d run after the method was fixed; docs/oda.md), "
+            "largest deviation: focus %s, FWHM %s / %s, relative efficiency %s (LPA on the same lenses: %s, %s / %s, %s)"
+            % (len(t["files"]), NA, t["n_independent"], pc(m["z_focus"]), pc(m["fwhm"]), pc(m["fwhm_par"]), eff,
+               pc(lm["z_focus"]), pc(lm["fwhm"]), pc(lm["fwhm_par"]), leff))
 
 
 def _hf_section(h, pf):

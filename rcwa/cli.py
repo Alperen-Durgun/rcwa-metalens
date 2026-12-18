@@ -7,6 +7,9 @@
     rcwa-metalens recipe <spec.yaml> [--out DIR] [--jobs N]
                                                # specification -> recipe folder (report, GDS,
                                                # manifest, trust level); docs/recipe_pipeline.md
+    rcwa-metalens serve [--host H] [--port P] [--root DIR]
+                                               # local HTTP service for an application front end
+                                               # (jobs with progress and cancel; rcwa/service.py)
 
 Options:  --out DIR   write experiments/reports/outputs under DIR (same as $RCWA_PROJECT_DIR)
           --name N    name the figure/report files N.png / N.md (default CLI_<type>, no .md)
@@ -99,6 +102,8 @@ def main(argv=None):
         print(__version__); return 0
     if argv and argv[0] == "recipe":
         return recipe_main(argv[1:])
+    if argv and argv[0] == "serve":
+        return serve_main(argv[1:])
     if "--out" in argv:
         i = argv.index("--out")
         if i + 1 >= len(argv):
@@ -160,6 +165,26 @@ def main(argv=None):
         with open(md, "w", encoding="utf-8") as f:
             f.write(f"# {cmd} — {name}\n\nParameters: {fm or 'defaults'}\n\n{body}\n\n**Summary:** {summary}\n")
         print(f"Report:  {md}")
+    return 0
+
+
+def serve_main(args):
+    """rcwa-metalens serve [--host 127.0.0.1] [--port 8765] [--root jobs] [--parallel 1]."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="rcwa-metalens serve", description="Local HTTP service (rcwa/service.py). "
+                                 "No authentication: keep the default host so only this computer can reach it.")
+    ap.add_argument("--host", default="127.0.0.1"); ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--root", default="jobs", help="folder for job folders (default ./jobs)")
+    ap.add_argument("--parallel", type=int, default=1, help="jobs running at the same time (default 1; "
+                    "a high-fidelity run needs a few GB of memory)")
+    a = ap.parse_args(args)
+    try:
+        import fastapi  # noqa: F401
+        import uvicorn  # noqa: F401
+    except ImportError:
+        print('the service needs: pip install -e ".[service]"  (fastapi, uvicorn)'); return 2
+    from .service import serve
+    serve(a.host, a.port, a.root, a.parallel)
     return 0
 
 

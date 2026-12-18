@@ -72,6 +72,7 @@ def test_angle_library_at_normal_incidence_equals_the_library():
         angular.angle_library(lib, [0.0], pol="X")
 
 
+@pytest.mark.slow
 def test_oblique_pillar_matches_grcwa_power():
     """Cross-solver check at 20 deg (TE): total transmission of a TiO2 pillar array on silica
     agrees with grcwa (independent RCWA code) within the difference both show at 0 deg."""

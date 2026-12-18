@@ -5,7 +5,11 @@ import pytest
 from rcwa import reference
 
 
-@pytest.mark.parametrize("cid", [c["id"] for c in reference.CASES])
+SLOW = {"C1", "C2", "C3", "C4", "G2b", "G4"}            # over 10 s each on a 4-thread PC
+
+
+@pytest.mark.parametrize("cid", [pytest.param(c["id"], marks=pytest.mark.slow) if c["id"] in SLOW else c["id"]
+                                 for c in reference.CASES])
 def test_reference_case(cid):
     r = reference.run([cid])[0]
     assert r["error"] is None, r["error"]

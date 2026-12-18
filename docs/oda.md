@@ -290,3 +290,23 @@ just. The high-fidelity mode is closer on focus and efficiency and cuts the effi
 third; against the FDTD near field propagated with the same propagator (16.043 um) its focus differs
 by +0.8 %. As on the other lenses it gives less power to the rim than FDTD (3.3 against 5.2 %).
 The FDTD FWHM is read in the monitor plane at the LPA focus (16.327 um), 0.4 um past the FDTD focus.
+
+## Model term of the high-fidelity mode and the rule for the trust level (draft)
+
+`validation/neighbour_correction.json` holds the prediction of the mode for every V2 lens (the
+values in the tables above) and `budget.hf_model_term(vdir, NA)` turns them into the largest
+deviation from FDTD, with the same NA rule as the LPA model term: a lens counts when its NA is
+at least the recipe's. On all seven lenses: focus 2.0 %, FWHM 2.5 % / 3.3 % (perpendicular /
+parallel), relative efficiency 0.080; the LPA on the same lenses 4.0 %, 6.5 % / 8.6 %, 0.157.
+The recipe report quotes these numbers under the high-fidelity table.
+
+Proposed rule before the mode may replace the LPA term in the error budget (not implemented):
+
+1. k = 3 agrees with k = 2 within 0.5 % in focus on at least one lens (convergence in k).
+2. At least two independent records (run after the method was fixed) at an NA at least the
+   recipe's, on the recipe's platform or on two platforms.
+3. The rim power share is within a factor 1.5 of FDTD on those lenses, or its effect on the focus
+   is bounded separately.
+
+Status: 2 holds only for TiO2 recipes with NA <= 0.245 (the D 10 / f 20 and D 10 / f 10 lenses);
+1 is being run (TiO2 D 6 / f 6); 3 fails on six of seven lenses (3.3 against 5.2 % on D 10 / f 20).

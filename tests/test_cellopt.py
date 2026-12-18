@@ -63,6 +63,7 @@ def test_cell_jones_matches_the_library_and_symmetry():
     assert abs(A[0, 0] - B[1, 1]) < 1e-6 and abs(A[1, 1] - B[0, 0]) < 1e-6
 
 
+@pytest.mark.slow
 def test_optimize_circle_to_a_target_phase():
     """One-parameter check against a direct sweep: find the diameter whose phase relative to the
     smallest pillar is 2 rad."""

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Added — job layer and local HTTP service (roadmap phase 3, first part)
+
+* `rcwa/jobs.py`: computations as jobs in their own process, one folder each (`job.json`, `log.txt`,
+  `out/`); progress from the pipeline's step lines, cancel, resume, crash detection, safe file
+  access. Kind `recipe` runs `run_recipe`.
+* `rcwa/service.py` and `rcwa-metalens serve`: local FastAPI service (127.0.0.1 only, no
+  authentication) with jobs, logs, files, the JSON Schema of the recipe specification
+  (generated from `SPEC_FIELDS`), materials and the V2 model spread. Optional dependency
+  `pip install -e ".[service]"`. `docs/service.md`.
+* `tests/test_jobs.py` (lifecycle, cancel, failure, crash, service endpoints); CI installs the
+  service extra and runs it. Test marker `slow` for a quick check with `pytest -m "not slow"`.
+
+### Added — measured spread of the high-fidelity mode in the recipe report
+
+* `validation/neighbour_correction.json`: the mode's prediction for all seven V2 lenses (two
+  independent). `budget.hf_model_term(vdir, NA)`: largest deviation from FDTD for the lenses with
+  an NA at least the recipe's, and the LPA's on the same lenses. The high-fidelity section of the
+  report quotes it instead of a fixed sentence. Draft rule for letting the mode into the budget in
+  `docs/oda.md`.
+* README: validation section brought up to date (reference catalogue, seven V2 lenses).
+
 ### Added — optional high-fidelity prediction in the recipe pipeline (`high_fidelity` in the specification)
 
 * `recipe_run.high_fidelity`: neighbour correction with the aperture film, sub-cell near field and

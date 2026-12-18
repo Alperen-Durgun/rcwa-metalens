@@ -2,6 +2,7 @@
 Run:  python tests/test_rcwa.py   (pytest works too)
 """
 import numpy as np, sys, os
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from rcwa import solve_rcwa_1d
 
@@ -236,6 +237,7 @@ def test_metrics_strehl():
 
 
 
+@pytest.mark.slow
 def test_fullwave_bridge():
     from rcwa import fullwave
     pl = [{"x": (i-1)*0.35, "y": (j-1)*0.35, "params": 0.2, "angle": 0} for i in range(3) for j in range(3)]

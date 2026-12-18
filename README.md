@@ -120,7 +120,9 @@ Details, definitions of every metric and accuracy guidance: [docs/conventions.md
 ## Validation
 
 ```bash
-pytest                              # 52 unit tests + 31 end-to-end tests
+pytest -m "not slow"                # quick check, about 2 minutes
+pytest                              # full suite, about 9 minutes on a 4-thread PC
+python examples/40_reference_catalog.py   # published and analytic reference cases
 python verify_all.py                # human-readable pass/fail table of everything
 ```
 
@@ -161,22 +163,39 @@ fused silica) agree with Tidy3D within 0.0035 in |t| and 0.030 rad at five sizes
 0.0007 in |t| and 0.011 rad, the same order as the RCWA–FDTD differences. Scope: one material,
 one wavelength, normal incidence, no substrate.
 
-**FDTD - focusing of small 3D lenses (V2).** Two lenses of the 633 nm recipe (NA 0.45, D 6 and
-10 um, opaque aperture, `examples/20_lens_fdtd_aperture.py`, records in `validation/`). The
-focal analysis predicts a focus 3 % beyond the FDTD focus at 15 grid steps per wavelength
-(5.17 vs 5.01 um, 9.38 vs 9.09 um) and 2.1 % at 25 steps (5.06 um); about half of the
-remaining gap is FDTD grid error. FWHM agrees within 3.5 % perpendicular and 1.5 % parallel to
-the polarization (vector propagation; scalar: 5 %). The relative efficiency - power through the
-focal spot / power through the lens - is 0.92 predicted and 0.86 / 0.84 in FDTD: the real lenses
-scatter more light to wide angles than the locally periodic approximation, and recipe error
-budgets carry this 8-point model term. This comparison also found that the former FFT window of
-the focal analysis biased the focus by up to 5 %; it was fixed (see `docs/conventions.md`).
+**Reference catalogue.** 19 published and analytic cases (thin films, gratings with metals and
+high-index dielectrics, Li's checkerboard, a hole array, reciprocity, Rayleigh-Sommerfeld and Airy
+focusing, the Malitson dispersion), 43 checks, all passing; sources in `docs/reference_sources.md`,
+results in `docs/reference_catalog.md`. It found two solver errors (the decaying branch in an
+absorbing half-space and the 1D TE/TM eigensolve), both fixed.
+
+**FDTD - focusing of small 3D lenses (V2).** Seven lenses on fused silica with an opaque aperture
+(`examples/20_lens_fdtd_aperture.py`, 25 grid steps per wavelength, records in `validation/`).
+Acceptance: focus within 3 %, FWHM within 5 %. The locally periodic prediction (LPA) passes on
+three; the neighbour correction (`rcwa/oda.py`, the recipe's optional high-fidelity mode) on all
+seven. The last two rows were run after the method was fixed.
+
+| Lens (NA) | FDTD focus (um) | LPA | neighbour correction | relative efficiency FDTD / LPA / corrected |
+|---|---|---|---|---|
+| 633 nm TiO2 D 6 / f 6 (0.45) | 5.060 | +2.1 % | +1.8 % | 0.861 / 0.918 / 0.854 |
+| 532 nm Si3N4 D 6 / f 6 (0.45) | 5.116 | +4.0 % | -0.2 % | 0.865 / 0.920 / 0.871 |
+| 940 nm a-Si D 6 / f 6 (0.45) | 4.528 | -3.1 % | -2.0 % | 0.789 / 0.946 / 0.824 |
+| 532 nm Si3N4 D 6 / f 12 (0.24) | 8.240 | +4.0 % | +0.8 % | 0.925 / 0.932 / 0.956 |
+| 940 nm a-Si D 6 / f 12 (0.24) | 6.003 | +2.1 % (FWHM -6.4 %) | +0.7 % | 0.860 / 0.945 / 0.940 |
+| 633 nm TiO2 D 10 / f 10 (0.45) | 9.220 | +1.8 % | +1.0 % | 0.850 / 0.920 / 0.849 |
+| 633 nm TiO2 D 10 / f 20 (0.25) | 15.923 | +2.5 % | +1.6 % | 0.889 / 0.936 / 0.904 |
+
+The LPA overestimates the relative efficiency by up to 0.16 because real lenses scatter more light
+to wide angles; recipe error budgets carry this as the model term. Details and limits of the
+correction: `docs/oda.md`.
 
 ## Limits — read before sending a mask to a foundry
 
 * Lens designs use the **locally periodic approximation**: each pillar is simulated in an
   infinite array of identical neighbours. It degrades at high NA and for strongly coupled
-  pillars; confirm a design with FDTD on a representative section.
+  pillars; confirm a design with FDTD on a representative section. The optional high-fidelity
+  mode (neighbour correction) is closer to FDTD on seven small lenses but is experimental: it does
+  not enter the trust level, takes hours for a few hundred pillars and is skipped above 800.
 * The built-in material tables are **approximate** (a few points across 0.45–0.70 µm). Thin-film
   indices depend on the deposition process — load measured data with
   `materials.register_yaml(...)`. Reports print where the material data came from.

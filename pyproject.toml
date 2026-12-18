@@ -39,6 +39,7 @@ dependencies = [
 fdtd = ["tidy3d"]        # cloud FDTD validation (meep is installed separately via conda)
 gpu = ["jax", "cupy"]    # E2 GPU backends (NVIDIA)
 dev = ["pytest", "ruff"]
+service = ["fastapi", "uvicorn", "httpx"]   # local HTTP service for a front end (rcwa-metalens serve)
 
 [project.scripts]
 rcwa-metalens = "rcwa.cli:main_entry"
@@ -53,6 +54,7 @@ packages = ["rcwa"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["slow: long end-to-end or convergence tests; quick check: pytest -m \"not slow\""]
 
 [tool.ruff]
 line-length = 200
