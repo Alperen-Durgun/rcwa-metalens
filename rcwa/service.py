@@ -7,6 +7,7 @@ Needs the optional dependencies: pip install -e ".[service]"  (fastapi, uvicorn)
 
 Endpoints (JSON unless noted):
 
+    GET  /                             browser interface (rcwa/webui/index.html): recipe form, jobs, validation
     GET  /health                       version, schema names
     GET  /schema/recipe-spec           JSON Schema of a recipe specification
     GET  /materials                    material names
@@ -87,6 +88,12 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
             return store.get(jid)
         except KeyError:
             raise HTTPException(404, f"no job {jid}")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        from fastapi.responses import HTMLResponse
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "webui", "index.html"), encoding="utf-8") as f:
+            return HTMLResponse(f.read())
 
     @app.get("/health")
     def health():

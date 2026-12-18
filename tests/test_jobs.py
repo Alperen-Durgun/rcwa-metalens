@@ -89,6 +89,8 @@ def test_service_endpoints(tmp_path):
     from rcwa.service import create_app
     c = TestClient(create_app(str(tmp_path)))
     assert c.get("/health").json()["ok"]
+    page = c.get("/")
+    assert page.status_code == 200 and "<title>rcwa-metalens</title>" in page.text and "/schema/recipe-spec" in page.text
     assert "properties" in c.get("/schema/recipe-spec").json()
     assert "TiO2_Siefke" in c.get("/materials").json()["materials"]
     assert c.get("/validation/v2").json()["lenses"] == 7

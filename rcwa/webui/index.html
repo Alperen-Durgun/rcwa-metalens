@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rcwa-metalens</title>
+<style>
+  :root { --ink:#1d232b; --quiet:#5d6873; --line:#d9dee3; --bg:#f6f7f9; --accent:#2a64c5; --good:#1d7f48; --bad:#b3261e; --warn:#9a6700; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:16px; padding:10px 20px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .meta { color:var(--quiet); font-size:12px; }
+  nav { display:flex; gap:4px; margin-left:auto; }
+  nav button { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; }
+  nav button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { padding:20px; max-width:1200px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 12px; }
+  fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 12px; padding:8px 12px 12px; }
+  legend { font-weight:600; padding:0 4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px 16px; }
+  label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--quiet); }
+  label.req span::after { content:" *"; color:var(--bad); }
+  input, select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:5px; color:var(--ink); background:#fff; }
+  input[type=checkbox] { width:18px; height:18px; }
+  button.primary { background:var(--accent); color:#fff; border:0; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:600; }
+  button.small { padding:3px 8px; font-size:12px; border:1px solid var(--line); background:#fff; border-radius:5px; cursor:pointer; }
+  .msg { margin-top:10px; padding:8px 10px; border-radius:6px; display:none; white-space:pre-wrap; }
+  .msg.err { display:block; background:#fdecea; color:var(--bad); }
+  .msg.ok { display:block; background:#e8f5ec; color:var(--good); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--quiet); font-weight:600; }
+  tr.sel td { background:#eef3fc; }
+  tr.click { cursor:pointer; }
+  .bar { width:120px; height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .st { font-weight:600; font-size:12px; }
+  .st.done { color:var(--good); } .st.failed { color:var(--bad); } .st.cancelled { color:var(--quiet); } .st.running, .st.queued { color:var(--warn); }
+  pre { background:#0f1419; color:#e6e6e6; padding:10px; border-radius:6px; max-height:320px; overflow:auto; font-size:12px; white-space:pre-wrap; }
+  pre.report { background:#fff; color:var(--ink); border:1px solid var(--line); max-height:520px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .note { color:var(--quiet); font-size:12px; }
+  a { color:var(--accent); }
+  @media (max-width: 800px) { .cols { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>rcwa-metalens</h1><span class="meta" id="meta">connecting...</span>
+  <nav><button data-tab="new" class="on">New recipe</button><button data-tab="jobs">Jobs</button><button data-tab="val">Validation</button></nav>
+</header>
+<main>
+  <section id="tab-new">
+    <div class="card">
+      <h2>Recipe specification</h2>
+      <p class="note">Fields marked * are required; empty fields use the default shown. The specification is checked by the
+        same code as the command line before anything runs (docs/recipe_pipeline.md).</p>
+      <form id="form"></form>
+      <button class="primary" id="submit">Start recipe</button>
+      <div class="msg" id="formmsg"></div>
+    </div>
+  </section>
+  <section id="tab-jobs" hidden>
+    <div class="card">
+      <h2>Jobs</h2>
+      <table><thead><tr><th>Name</th><th>State</th><th>Progress</th><th>Step</th><th>Created</th><th></th></tr></thead><tbody id="jobrows"></tbody></table>
+      <p class="note" id="nojobs">No jobs yet.</p>
+    </div>
+    <div class="card" id="detail" hidden>
+      <h2 id="dtitle"></h2>
+      <div id="dsummary" class="note"></div>
+      <div class="cols">
+        <div><h2>Log</h2><pre id="log"></pre></div>
+        <div><h2>Files</h2><table><tbody id="files"></tbody></table></div>
+      </div>
+      <h2 style="margin-top:12px">Report</h2>
+      <pre class="report" id="report">No report yet.</pre>
+    </div>
+  </section>
+  <section id="tab-val" hidden>
+    <div class="card">
+      <h2>Model against FDTD (V2 lenses)</h2>
+      <div id="val"></div>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const api = async (path, opt) => {
+  const r = await fetch(path, opt);
+  const t = await r.text();
+  let body; try { body = JSON.parse(t); } catch (e) { body = t; }
+  if (!r.ok) throw new Error(typeof body === "object" && body.detail ? body.detail : (r.status + " " + t));
+  return body;
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+
+// ---- tabs
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+  ["new", "jobs", "val"].forEach((t) => $("tab-" + t).hidden = (t !== b.dataset.tab));
+  if (b.dataset.tab === "val") loadValidation();
+});
+
+// ---- form from the JSON Schema
+let schema = null, materials = [];
+function field(path, prop, required) {
+  const id = "f_" + path.join("_");
+  const label = path[path.length - 1];
+  const def = prop.default;
+  let input;
+  if (path.join(".") === "material" || path.join(".") === "substrate") {
+    input = `<select id="${id}"><option value="">${path[0] === "substrate" ? "(default " + esc(def) + ")" : "choose..."}</option>` +
+      materials.map((m) => `<option>${esc(m)}</option>`).join("") + "</select>";
+  } else if (prop.type === "boolean") {
+    input = `<input id="${id}" type="checkbox" ${def ? "checked" : ""}>`;
+  } else if (prop.type === "array") {
+    input = `<input id="${id}" placeholder="comma separated">`;
+  } else {
+    const t = (prop.type === "number" || prop.type === "integer") ? "number" : "text";
+    const step = prop.type === "integer" ? "1" : "any";
+    input = `<input id="${id}" type="${t}" step="${step}" placeholder="${def === undefined ? "" : esc(def)}">`;
+  }
+  return `<label class="${required ? "req" : ""}"><span>${esc(label)}</span>${input}</label>`;
+}
+function renderForm() {
+  const p = schema.properties, req = new Set(schema.required || []);
+  let top = "", sections = "";
+  for (const [k, v] of Object.entries(p)) {
+    if (v.type === "object") {
+      const r2 = new Set(v.required || []);
+      const inner = Object.entries(v.properties).map(([k2, v2]) => field([k, k2], v2, r2.has(k2))).join("");
+      const open = req.has(k) ? "open" : "";
+      sections += `<fieldset><legend>${esc(k)}</legend><details ${open}><summary class="note">${req.has(k) ? "required" : "optional"}</summary><div class="grid">${inner}</div></details></fieldset>`;
+    } else {
+      top += field([k], v, req.has(k));
+    }
+  }
+  $("form").innerHTML = `<fieldset><legend>general</legend><div class="grid">${top}</div></fieldset>` + sections;
+}
+function collect() {
+  const out = {};
+  const put = (path, prop) => {
+    const el = $("f_" + path.join("_"));
+    let val;
+    if (prop.type === "boolean") { if (el.checked === !!prop.default) return; val = el.checked; }
+    else {
+      const s = el.value.trim(); if (s === "") return;
+      if (prop.type === "number") val = Number(s);
+      else if (prop.type === "integer") val = parseInt(s, 10);
+      else if (prop.type === "array") val = s.split(",").map((x) => x.trim()).filter(Boolean).map((x) => isNaN(Number(x)) ? x : Number(x));
+      else val = s;
+    }
+    let o = out; for (const k of path.slice(0, -1)) o = (o[k] = o[k] || {});
+    o[path[path.length - 1]] = val;
+  };
+  for (const [k, v] of Object.entries(schema.properties)) {
+    if (v.type === "object") for (const [k2, v2] of Object.entries(v.properties)) put([k, k2], v2);
+    else put([k], v);
+  }
+  return out;
+}
+$("submit").onclick = async () => {
+  const m = $("formmsg"); m.className = "msg";
+  try {
+    const j = await api("/jobs", {method: "POST", headers: {"Content-Type": "application/json"},
+                                  body: JSON.stringify({kind: "recipe", params: {spec: collect()}})});
+    m.className = "msg ok"; m.textContent = "Started: " + j.id + " (" + (j.name || "") + "). See Jobs.";
+    selected = j.id; logOffset = 0; $("log").textContent = "";
+  } catch (e) { m.className = "msg err"; m.textContent = e.message; }
+};
+
+// ---- jobs
+let selected = null, logOffset = 0, lastState = {};
+async function refreshJobs() {
+  let jobs;
+  try { jobs = await api("/jobs"); } catch (e) { $("meta").textContent = "service not reachable"; return; }
+  $("nojobs").hidden = jobs.length > 0;
+  $("jobrows").innerHTML = jobs.map((j) => {
+    const pct = Math.round(100 * (j.progress || 0));
+    const act = (j.state === "running" || j.state === "queued") ? `<button class="small" data-act="cancel" data-id="${j.id}">Cancel</button>`
+      : (j.state === "failed" || j.state === "cancelled") ? `<button class="small" data-act="resume" data-id="${j.id}">Resume</button>` : "";
+    return `<tr class="click ${j.id === selected ? "sel" : ""}" data-id="${j.id}"><td>${esc(j.name || j.kind)}</td>` +
+      `<td><span class="st ${j.state}">${j.state}</span></td><td><div class="bar"><i style="width:${pct}%"></i></div></td>` +
+      `<td class="note">${esc(j.error || j.step || "")}</td><td class="note">${esc(j.created ? new Date(j.created).toLocaleString() : "")}</td><td>${act}</td></tr>`;
+  }).join("");
+  if (selected) await refreshDetail();
+}
+$("jobrows").onclick = async (ev) => {
+  const b = ev.target.closest("button");
+  if (b) { try { await api(`/jobs/${b.dataset.id}/${b.dataset.act}`, {method: "POST"}); } catch (e) { alert(e.message); } refreshJobs(); return; }
+  const tr = ev.target.closest("tr"); if (!tr) return;
+  if (selected !== tr.dataset.id) { selected = tr.dataset.id; logOffset = 0; $("log").textContent = ""; lastState = {}; }
+  refreshJobs();
+};
+async function refreshDetail() {
+  let j; try { j = await api("/jobs/" + selected); } catch (e) { return; }
+  $("detail").hidden = false;
+  $("dtitle").textContent = (j.name || j.kind) + " - " + j.state;
+  const r = j.result || {};
+  $("dsummary").textContent = j.state === "done" ? `status ${r.status ?? ""}, trust level ${r.trust ?? ""}` : (j.error || j.step || "");
+  const lg = await api(`/jobs/${selected}/log?offset=${logOffset}`);
+  if (lg.text) { const el = $("log"); el.textContent += lg.text; el.scrollTop = el.scrollHeight; }
+  logOffset = lg.offset;
+  if (lastState[selected] !== j.state || j.state === "running") {
+    lastState[selected] = j.state;
+    const files = await api(`/jobs/${selected}/files`);
+    $("files").innerHTML = files.map((f) => `<tr><td><a href="/jobs/${selected}/files/${encodeURI(f.path)}" target="_blank">${esc(f.path)}</a></td><td class="note">${(f.bytes / 1024).toFixed(1)} kB</td></tr>`).join("") || `<tr><td class="note">none yet</td></tr>`;
+    if (files.some((f) => f.path === "report.md")) {
+      $("report").textContent = await (await fetch(`/jobs/${selected}/files/report.md`)).text();
+    } else $("report").textContent = "No report yet.";
+  }
+}
+
+// ---- validation
+async function loadValidation() {
+  const v = await api("/validation/v2");
+  if (!v.lenses) { $("val").innerHTML = "<p class='note'>No validation records found.</p>"; return; }
+  const names = {z_focus: "focus", fwhm: "FWHM perp. to E", fwhm_par: "FWHM par. to E", eff_relative: "relative efficiency"};
+  const f = (x) => x == null ? "-" : (x.relative ? (100 * x.max_abs).toFixed(1) + " %" : x.max_abs.toFixed(3));
+  $("val").innerHTML = `<p class="note">Largest deviation from FDTD on ${v.lenses} small lenses (${v.n_independent} run after the method was fixed).
+    The high-fidelity mode is experimental and does not set the trust level.</p>
+    <table><thead><tr><th>Metric</th><th>LPA</th><th>High fidelity</th></tr></thead><tbody>` +
+    Object.keys(names).map((k) => `<tr><td>${names[k]}</td><td>${f(v.lpa_metrics[k])}</td><td>${f(v.metrics[k])}</td></tr>`).join("") +
+    `</tbody></table><p class="note">Records: ${v.files.map(esc).join(", ")}</p>`;
+}
+
+// ---- start
+(async () => {
+  try {
+    const h = await api("/health");
+    $("meta").textContent = "v" + h.version + " - jobs in " + h.jobs_root;
+    [schema, materials] = await Promise.all([api("/schema/recipe-spec"), api("/materials").then((m) => m.materials)]);
+    renderForm();
+  } catch (e) { $("meta").textContent = "service not reachable: " + e.message; }
+  refreshJobs(); setInterval(refreshJobs, 2000);
+})();
+</script>
+</body>
+</html>

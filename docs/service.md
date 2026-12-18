@@ -46,6 +46,24 @@ rcwa-metalens serve                 # http://127.0.0.1:8765, interactive API pag
 | POST | `/jobs/{id}/cancel`, `/jobs/{id}/resume` | stop, run again (409 when the job cannot be resumed) |
 | GET | `/jobs/{id}/files`, `/jobs/{id}/files/{path}` | output files; paths outside the job's `out/` are refused |
 
+## Browser interface (roadmap phase 4, first version)
+
+`rcwa-metalens serve` also serves a page at http://127.0.0.1:8765/ (`rcwa/webui/index.html`, one
+file, no internet access needed):
+
+* **New recipe** - a form built from the specification schema (required fields first, optional
+  sections folded), material lists from the service. The specification is checked by the
+  service; the reason for a refusal is shown under the button.
+* **Jobs** - every job with state, progress bar and current step, cancel and resume; for the
+  selected job the live log, the output files (links) and `report.md`.
+* **Validation** - the largest deviation of the LPA and of the high-fidelity mode from the V2
+  FDTD lenses.
+
+Checked in a browser (Chromium, Playwright): an incomplete form is refused with the reason; a
+D 4 / f 6 um TiO2 recipe started from the form ran to T2 and showed its log, files and report.
+It is a first, plain front end on the stable service; the lasting application (roadmap phase 5)
+can replace it without changing the service.
+
 The service has no authentication and binds to 127.0.0.1 by default: it is meant for a front end
 on the same computer. Do not bind it to a network address.
 

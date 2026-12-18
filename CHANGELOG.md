@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added — browser interface on the local service (roadmap phase 4, first version)
+
+* `rcwa/webui/index.html`, served at `/` by `rcwa-metalens serve`: recipe form generated from the
+  specification schema, job list with progress, cancel and resume, live log, output files and
+  report, validation summary. No external resources. `docs/service.md`.
+
 ### Added — job layer and local HTTP service (roadmap phase 3, first part)
 
 * `rcwa/jobs.py`: computations as jobs in their own process, one folder each (`job.json`, `log.txt`,
