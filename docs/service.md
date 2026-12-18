@@ -27,6 +27,20 @@ store.resume(jid)       # runs a failed or cancelled job again into the same fol
 * Neighbour-correction solves are kept in `<root>/_odacache` (unless `$RCWA_ODA_CACHE` is set),
   so resuming a high-fidelity run does not repeat finished neighbourhoods.
 
+## Live progress of any running computation
+
+```bash
+rcwa-metalens monitor              # once
+rcwa-metalens monitor --watch 15   # refresh every 15 s (Windows: tools/monitor.bat)
+```
+
+Long computations register themselves in `~/.rcwa_metalens/runs` (`$RCWA_RUNS_DIR`;
+`rcwa/runs.py`): the neighbour correction (high-fidelity mode, every solved neighbourhood is
+counted), recipe jobs (current pipeline step) and the FDTD runs of example 20 (elapsed time; the
+cloud solver reports no step count). The monitor shows solved / total, percent, the time per
+step of each kind (fast periodic and slow PML supercells are timed separately) and the
+estimated time left; with nothing running it says so. Runs whose process has ended are removed.
+
 ## Service
 
 ```bash

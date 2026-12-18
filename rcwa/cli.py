@@ -7,6 +7,7 @@
     rcwa-metalens recipe <spec.yaml> [--out DIR] [--jobs N]
                                                # specification -> recipe folder (report, GDS,
                                                # manifest, trust level); docs/recipe_pipeline.md
+    rcwa-metalens monitor [--watch SECONDS]    # live progress of running computations (rcwa/runs.py)
     rcwa-metalens serve [--host H] [--port P] [--root DIR]
                                                # local HTTP service for an application front end
                                                # (jobs with progress and cancel; rcwa/service.py)
@@ -102,6 +103,10 @@ def main(argv=None):
         print(__version__); return 0
     if argv and argv[0] == "recipe":
         return recipe_main(argv[1:])
+    if argv and argv[0] == "monitor":
+        from .runs import monitor
+        w = argv[argv.index("--watch") + 1] if "--watch" in argv and argv.index("--watch") + 1 < len(argv) else "0"
+        monitor(int(w) if w.isdigit() else 0); return 0
     if argv and argv[0] == "serve":
         return serve_main(argv[1:])
     if "--out" in argv:

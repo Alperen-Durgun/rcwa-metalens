@@ -544,7 +544,8 @@ def high_fidelity(d, hf, log=print, n_jobs=1, validation_dir=None):
     t0 = time.time()
     L = float(d["L"]); u = int(hf["subsample"])
     o = oda.oda_field(d, k=int(hf["k"]), Mc=float(hf["Mc"]), z=HF_Z, n_jobs=n_jobs, aperture_radius=d["D_lens"] / 2 + L / 2,
-                      include_rim=True, subsample=u, pml_cells=1, pml_scope="rim")
+                      include_rim=True, subsample=u, pml_cells=1, pml_scope="rim",
+                      run_label=f"recipe high-fidelity prediction ({n_cells} pillars)")
     F = o["fine"]; dd = {**d, "E0": F, "L": L / u}
     a = dz.analyze_focus(dd, u=1, nz=NZ)
     v = dz.analyze_focus_vector(dd, u=1, z=a["z_focus"])

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added — live progress view (`rcwa-metalens monitor`)
+
+* `rcwa/runs.py`: registry of running computations (one file per run, one marker per finished
+  step) and a monitor with percent, steps per kind, time per step and estimated time left; "No
+  active run" when nothing runs. Registered by the neighbour correction, recipe jobs and the FDTD
+  example 20. `tools/monitor.bat` for a desktop shortcut. `tests/test_runs.py`.
+
 ## 0.3.0 (2026-12-18)
 
 Reference catalogue, neighbour correction (high-fidelity mode: experimental, not converged in k), seven V2 FDTD

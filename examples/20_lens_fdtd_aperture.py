@@ -80,7 +80,11 @@ else:
     cost = job.estimate_cost(); print(f"*** Estimated cost: {cost:.3f} FlexCredit ***", flush=True)
     if not a.run:
         sys.exit("Estimate only. Add --run to spend credits.")
-    data = job.run(path=PATH)
+    from rcwa import runs                      # live view: rcwa-metalens monitor
+    with runs.Run("fdtd", f"Tidy3D FDTD {getattr(job, 'task_name', '')}", info={"estimated cost": f"{cost:.2f} FlexCredit",
+                                                                "typical time": "5-15 min (queue + solver + download)"}) as rr:
+        rr.phase("running on the Tidy3D cloud (no step count available)")
+        data = job.run(path=PATH)
 
 
 def intensity(mon):

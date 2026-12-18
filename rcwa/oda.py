@@ -84,6 +84,15 @@ def _super_job(job):
     return _super_job_compute(job)
 
 
+def _tracked_job(arg):
+    """_super_job plus a progress marker for the run registry (rcwa/runs.py)."""
+    job, marker_dir, index, kind = arg
+    out = _super_job(job)
+    from .runs import mark
+    mark(marker_dir, index, kind)
+    return out
+
+
 def _job_key(job):
     """Hashable, exact description of a job (arrays as bytes)."""
     out = []
@@ -162,7 +171,7 @@ def _canonical(P):
 
 def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
               aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False,
-              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_scope="rim"):
+              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_scope="rim", run_label=None):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
     ratio (E_super / E_uniform per cell), n_solves, settings).
@@ -266,7 +275,19 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
             f"{n}x{n} neighbourhoods, {len(ujobs)} references, Mc = {Mc}")
     from .design import resolve_jobs
     nj = min(resolve_jobs(n_jobs), max(1, len(jobs)))
-    vals = parallel_map(_super_job, jobs + ujobs, n_jobs=nj)
+    from . import runs as _runs                 # live progress for `rcwa-metalens monitor`
+    kinds = [("PML" if len(j) > 15 and j[15] else "periodic") + (" ref" if i >= len(jobs) else "")
+             for i, j in enumerate(jobs + ujobs)]
+    counts = {}
+    for kk in kinds:
+        counts[kk] = counts.get(kk, 0) + 1
+    run = _runs.Run("high-fidelity", run_label or f"neighbour correction k = {k}, {int(cells.sum())} cells",
+                    total=len(kinds), kinds=counts)
+    try:
+        vals = parallel_map(_tracked_job, [(j, run.marker_dir, i, kk) for i, (j, kk) in enumerate(zip(jobs + ujobs, kinds))],
+                            n_jobs=nj)
+    finally:
+        run.close()
     uni_m = dict(zip(uniq, [v[0] for v in vals[len(jobs):]]))
     uni = {c: uni_m[(cell_mode[c], float(Sz[c]))] for c in cell_key}
     # the uniform reference is its zeroth order alone either way (the other orders vanish or

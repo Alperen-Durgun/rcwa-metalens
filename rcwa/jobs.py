@@ -150,12 +150,16 @@ def _worker(root, jid):
             done = int(m.group(2) or m.group(1)); total = int(m.group(3))
             job["progress"] = round(max(job.get("progress", 0.0), (done - 1) / total), 4)
             job["step"] = line.strip()[:200]
+            state["run"].phase(f"{job['step']}  ({100 * job['progress']:.0f} % of the steps done)")
             now = time.time()
             if now - state["last"] > 0.2 or done == total:
                 state["last"] = now; _write_json(jp, job)
 
     job.update({"state": "running", "pid": os.getpid(), "started": _now(), "error": None, "progress": 0.0})
     _write_json(jp, job)
+    from . import runs
+    run = runs.Run("job", f"{job['kind']} job {job.get('name') or ''} ({jid})".replace("  ", " "))
+    state["run"] = run
     try:
         import warnings
         warnings.simplefilter("ignore")
@@ -166,6 +170,7 @@ def _worker(root, jid):
         job.update({"state": "failed", "error": f"{type(e).__name__}: {e}", "finished": _now()})
     finally:
         logf.close()
+        run.close()
         _write_json(jp, job)
 
 
