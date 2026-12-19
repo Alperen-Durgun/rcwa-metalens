@@ -54,7 +54,7 @@ SPEC_FIELDS = {
     "numerics": {"M": (int, 9, False), "n_sizes": (int, 20, False)},
     "field_of_view": {"angles_deg": (list, None, False), "pol": (str, "TE", False)},
     # neighbour-corrected prediction, part of every recipe (enabled: false only for quick tests);
-    # jobs: parallel supercell solves (0 = automatic), cache: folder of solved neighbourhoods
+    # jobs: parallel supercell solves (0 = automatic: cores and free memory), cache: see hf_cache_dir
     "high_fidelity": {"enabled": (bool, True, False), "k": (int, 2, False), "Mc": (float, 2.0, False),
                       "subsample": (int, 16, False), "max_pillars": (int, 1500, False), "jobs": (int, 0, False)},
 }
@@ -525,12 +525,46 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
 HF_Z = 0.05          # near-field plane above the pillar tops (um), as the FDTD V2 records
 
 
+HF_GB_PER_SOLVE = 2.5     # measured: a k = 2 rim (PML) supercell with the film holds about 2.4 GB
+
+
+def available_memory_gb():
+    """Free physical memory in GB (Windows, Linux, macOS), None when unknown."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = _MS(); m.dwLength = ctypes.sizeof(_MS)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                return m.ullAvailPhys / 2 ** 30
+            return None
+        if os.path.exists("/proc/meminfo"):
+            with open("/proc/meminfo") as f:
+                for line in f:
+                    if line.startswith("MemAvailable:"):
+                        return int(line.split()[1]) / 2 ** 20
+        return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 30
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def hf_workers(requested=0):
-    """Parallel supercell solves for the high-fidelity step: the request, else min(3, cores - 1).
-    A non-periodic (PML) solve needs about 1.5 GB, so more than three rarely pays on 8 GB."""
+    """Parallel supercell solves for the high-fidelity step: the request, else
+    min(3, cores - 1, free memory / 2.5 GB) - a rim (PML) supercell holds about 2.4 GB, and three
+    of them on an 8 GB machine already page."""
     if requested and requested > 0:
         return int(requested)
-    return max(1, min(3, (os.cpu_count() or 2) - 1))
+    n = max(1, min(3, (os.cpu_count() or 2) - 1))
+    gb = available_memory_gb()
+    if gb is not None:
+        n = max(1, min(n, int(gb // HF_GB_PER_SOLVE)))
+    return n
 
 
 def hf_cache_dir():

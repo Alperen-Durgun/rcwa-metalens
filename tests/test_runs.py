@@ -58,3 +58,31 @@ def test_neighbour_correction_registers_and_closes(tmp_path, monkeypatch):
     oda.oda_field(d, k=1, Mc=1, N=32, n_jobs=1)
     assert seen["max_done"] == seen["total"] > 0
     assert runs.status() == []
+
+
+def test_parallel_runs_use_the_throughput(tmp_path, monkeypatch):
+    """With parallel workers steps finish in bursts: the time left comes from the throughput
+    since the start, not from the gaps between markers."""
+    monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path))
+    r = runs.Run("high-fidelity", "parallel", total=12, kinds={"PML": 12}, workers=3)
+    start = time.time() - 600                                    # pretend: started 10 min ago
+    r.rec["started"] = __import__("datetime").datetime.fromtimestamp(start).isoformat(timespec="seconds"); r._write()
+    for i in range(3):                                           # one burst of three after 10 min
+        runs.mark(r.marker_dir, i, "PML")
+    st = runs.status()[0]
+    assert 180 < st["seconds_per_step"]["overall"] < 220           # 600 s / 3 steps
+    assert 1600 < st["seconds_left"] < 2000                        # 9 steps left
+    assert "3 parallel solves" in runs.render([st])
+    r.close()
+
+
+def test_step_durations_give_a_per_kind_estimate(tmp_path, monkeypatch):
+    monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path))
+    r = runs.Run("high-fidelity", "timed", total=10, kinds={"PML": 4, "periodic": 6}, workers=2)
+    runs.mark(r.marker_dir, 0, "PML", 300.0); runs.mark(r.marker_dir, 1, "periodic", 30.0)
+    runs.mark(r.marker_dir, 2, "periodic", 0.01)                 # a cache hit: not counted in the mean
+    st = runs.status()[0]
+    assert st["seconds_per_step"] == {"PML": 300.0, "periodic": 30.0}
+    assert abs(st["seconds_left"] - (3 * 300 + 4 * 30) / 2) < 1e-6
+    assert "about 5 min each" in runs.render([st])
+    r.close()

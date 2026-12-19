@@ -29,12 +29,15 @@
 ### Changed — the high-fidelity prediction is part of every recipe
 
 * `high_fidelity.enabled` defaults to true; a request note needs no key (false / hayır only for a
-  quick check). Parallel supercell solves by default (`jobs`, 0 = min(3, cores - 1)), solved
+  quick check). Parallel supercell solves by default (`jobs`, 0 = min(3, cores - 1, free GB / 2.5)), solved
   neighbourhoods cached in `~/.rcwa_metalens/odacache` unless `$RCWA_ODA_CACHE` is set,
   `max_pillars` 1500 (was 800). Still not used for the trust level (not converged in k).
 * Faster supercell solves: `redheffer.transmit_cascade` carries only the S22 blocks and the
   transmitted vector through the S-matrix chain (the neighbour correction never needs the
   reflection). Same results within 1e-9; 24-27 % less time per periodic or PML supercell.
+* The monitor's time left: each step records its compute time, so the estimate uses the mean
+  time per kind of step divided by the parallel workers (cache hits excluded); without those
+  times, parallel runs fall back to the throughput since the start.
 * Recipe jobs show the progress of the high-fidelity step (`job["detail"]`, also in the browser
   interface) and use the same solve cache as the command line.
 

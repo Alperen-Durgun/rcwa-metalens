@@ -91,10 +91,12 @@ def _super_job(job):
 
 def _tracked_job(arg):
     """_super_job plus a progress marker for the run registry (rcwa/runs.py)."""
+    import time
     job, marker_dir, index, kind = arg
+    t0 = time.time()
     out = _super_job(job)
     from .runs import mark
-    mark(marker_dir, index, kind)
+    mark(marker_dir, index, kind, time.time() - t0)
     return out
 
 
@@ -287,7 +289,7 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     for kk in kinds:
         counts[kk] = counts.get(kk, 0) + 1
     run = _runs.Run("high-fidelity", run_label or f"neighbour correction k = {k}, {int(cells.sum())} cells",
-                    total=len(kinds), kinds=counts)
+                    total=len(kinds), kinds=counts, workers=nj)
     try:
         vals = parallel_map(_tracked_job, [(j, run.marker_dir, i, kk) for i, (j, kk) in enumerate(zip(jobs + ujobs, kinds))],
                             n_jobs=nj)

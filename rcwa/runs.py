@@ -34,7 +34,7 @@ def _now():
 class Run:
     """Handle of a registered run. All methods are no-ops when registration failed."""
 
-    def __init__(self, kind, label, total=None, kinds=None, info=None):
+    def __init__(self, kind, label, total=None, kinds=None, info=None, workers=1):
         self.path = self.marker_dir = None
         try:
             d = runs_dir(); os.makedirs(d, exist_ok=True)
@@ -42,7 +42,7 @@ class Run:
             self.path = os.path.join(d, name + ".json"); self.marker_dir = os.path.join(d, name)
             os.makedirs(self.marker_dir, exist_ok=True)
             self.rec = {"kind": kind, "label": label, "pid": os.getpid(), "started": _now(), "total": total,
-                        "kinds": kinds or {}, "phase": None, "info": info or {}}
+                        "kinds": kinds or {}, "phase": None, "info": info or {}, "workers": int(workers or 1)}
             self._write()
         except OSError:
             self.path = None
@@ -84,12 +84,15 @@ class Run:
         self.close()
 
 
-def mark(marker_dir, index, kind="step"):
-    """Record one finished step (callable from worker processes)."""
+def mark(marker_dir, index, kind="step", seconds=None):
+    """Record one finished step (callable from worker processes); seconds = its compute time,
+    which lets the monitor estimate parallel runs per kind of step."""
     if not marker_dir:
         return
     try:
-        open(os.path.join(marker_dir, f"{int(index):06d}_{kind}"), "w").close()
+        with open(os.path.join(marker_dir, f"{int(index):06d}_{kind}"), "w") as f:
+            if seconds is not None:
+                f.write(f"{float(seconds):.3f}")
     except OSError:
         pass
 
@@ -129,12 +132,16 @@ def status():
                 pass
             shutil.rmtree(mdir, ignore_errors=True)
             continue
-        marks = []
+        marks = []; durations = {}
         if os.path.isdir(mdir):
             for m in os.listdir(mdir):
                 try:
-                    marks.append((os.path.getmtime(os.path.join(mdir, m)), m.split("_", 1)[-1]))
-                except OSError:
+                    mp = os.path.join(mdir, m); k = m.split("_", 1)[-1]
+                    marks.append((os.path.getmtime(mp), k))
+                    txt = open(mp).read().strip()
+                    if txt and float(txt) >= 1.0:                # < 1 s: read from the cache
+                        durations.setdefault(k, []).append(float(txt))
+                except (OSError, ValueError):
                     pass
         for cf, kind in rec.get("cache_files", []):            # legacy runs: progress from a solve cache
             if os.path.exists(cf):
@@ -153,7 +160,27 @@ def status():
         fallback = allg[len(allg) // 2] if allg else None
         st["seconds_per_step"] = med
         total = rec.get("total")
-        if total:
+        workers = int(rec.get("workers") or 1)
+        if total and durations:
+            # compute time of every finished step is known: per kind, divided by the workers
+            mean = {k: sum(v) / len(v) for k, v in durations.items()}
+            allm = sum(sum(v) for v in durations.values()) / sum(len(v) for v in durations.values())
+            left_kinds = {k: n - st["done_by_kind"].get(k, 0) for k, n in (rec.get("kinds") or {}).items()} or {"step": total - len(marks)}
+            st["seconds_per_step"] = mean
+            st["seconds_left"] = sum(max(n, 0) * mean.get(k, allm) for k, n in left_kinds.items()) / workers
+        elif total and workers > 1:
+            # parallel: steps finish in bursts, so gaps mean nothing; use the throughput since the
+            # start (after any burst of results read back from a cache)
+            t0 = datetime.datetime.fromisoformat(rec["started"]).timestamp()
+            real = list(marks)
+            while len(real) >= 2 and real[1][0] - real[0][0] < 2.0 and real[0][0] - t0 < 60:
+                t0 = real[0][0]; real.pop(0)
+            n_real = len(real)
+            if n_real >= workers:
+                per = (time.time() - t0) / n_real
+                st["seconds_per_step"] = {"overall": per}
+                st["seconds_left"] = per * max(total - len(marks), 0)
+        elif total:
             left_kinds = {k: n - st["done_by_kind"].get(k, 0) for k, n in (rec.get("kinds") or {}).items()} or {"step": total - len(marks)}
             if fallback is not None:
                 st["seconds_left"] = sum(max(n, 0) * (med.get(k) or fallback) for k, n in left_kinds.items())
@@ -177,6 +204,9 @@ def render(runs=None):
         if total:
             pct = 100.0 * r["done"] / total; n = int(pct // 2.5)
             lines.append(f"  [{'#' * n}{'.' * (40 - n)}] {pct:5.1f} %   {r['done']} / {total}")
+            if int(r.get("workers") or 1) > 1:
+                s = r["seconds_per_step"].get("overall")
+                lines.append(f"    {r['workers']} parallel solves" + (f", about {_fmt(s)} per step overall" if s else ""))
             for k, n_all in (r.get("kinds") or {}).items():
                 s = r["seconds_per_step"].get(k)
                 lines.append(f"    {k:13s} {r['done_by_kind'].get(k, 0):5d} / {n_all:<5d}" + (f"  about {_fmt(s)} each" if s else ""))

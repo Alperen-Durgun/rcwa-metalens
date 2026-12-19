@@ -404,7 +404,7 @@ The rim (PML) supercells dominate: on the a-Si D 10 lens 29 of 248 solves took a
 * Transmission-only cascade (`redheffer.transmit_cascade`): the neighbour correction never needs
   the reflection, so only the S22 blocks and the transmitted vector are carried through the
   chain. Same results within 1e-9; 24-27 % less time per periodic or PML supercell.
-* Parallel supercell solves by default (min(3, cores - 1)) and one persistent solve cache for all
+* Parallel supercell solves by default (min(3, cores - 1, free GB / 2.5)) and one persistent solve cache for all
   recipes, jobs and resumed runs, which now also keeps the inputs of every solve.
 
 ### Convergence per cell: neither orders, nor the frame, nor k = 3 settle it

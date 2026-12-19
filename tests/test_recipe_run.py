@@ -388,5 +388,9 @@ def test_recipe_with_high_fidelity_default(tmp_path, monkeypatch):
 
 def test_hf_workers_and_cache_dir(monkeypatch):
     assert rr.hf_workers(5) == 5 and 1 <= rr.hf_workers(0) <= 3
+    gb = rr.available_memory_gb()
+    assert gb is None or gb > 0
+    monkeypatch.setattr(rr, "available_memory_gb", lambda: 3.0)
+    assert rr.hf_workers(0) == 1                                    # 3 GB free: one solve at a time
     monkeypatch.delenv("RCWA_ODA_CACHE", raising=False)
     assert rr.hf_cache_dir().endswith(os.path.join(".rcwa_metalens", "odacache"))

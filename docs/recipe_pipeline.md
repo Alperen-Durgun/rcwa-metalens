@@ -161,8 +161,8 @@ budget, because it is not converged in the neighbourhood size k (docs/oda.md).
 
 Cost and settings:
 
-* `jobs` - parallel supercell solves; 0 means min(3, cores - 1). A non-periodic (PML) solve
-  needs about 1.5 GB.
+* `jobs` - parallel supercell solves; 0 means min(3, cores - 1, free memory / 2.5 GB): a rim
+  (PML) supercell holds about 2.4 GB, and three of them on an 8 GB PC page.
 * Solved neighbourhoods are kept in `$RCWA_ODA_CACHE`, else `~/.rcwa_metalens/odacache`:
   identical neighbourhoods recur between recipes of one platform, and an interrupted run resumes
   where it stopped. `rcwa-metalens monitor` shows the progress and the time left.
