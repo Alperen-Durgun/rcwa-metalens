@@ -84,6 +84,38 @@ D 4 / f 6 um TiO2 recipe started from the form ran to T2 and showed its log, fil
 It is a first, plain front end on the stable service; the lasting application (roadmap phase 5)
 can replace it without changing the service.
 
+## Desktop application (roadmap phase 5, React + Tauri)
+
+The interface is now a React application (`app/`, TypeScript, Vite). Its build is committed in
+`rcwa/webui/app`, so `pip install` and `rcwa-metalens serve` need no Node.js; `/` serves it and
+`/classic` keeps the earlier single-file page. The workflow `.github/workflows/desktop.yml`
+checks that the committed build is the build of the source.
+
+`app/src-tauri` puts the same interface in a desktop window (Tauri 2, the system's WebView2 on
+Windows; the installer is per user and needs no administrator rights). The window
+
+* reuses a service already listening on 127.0.0.1:8765, otherwise starts one with the
+  project's Python (`RCWA_PYTHON`, else `.venv` of the project folder, else `python`) and stops
+  that service, and only that one, when the window closes; running job processes are not
+  stopped;
+* finds the project folder from `RCWA_PROJECT`, else the one-line file
+  `~/.rcwa_metalens/project`, else a folder above the executable with `rcwa/` and `.venv`;
+* keeps its jobs in `RCWA_JOBS`, else `~/.rcwa_metalens/jobs`;
+* opens output files with the system's default program.
+
+The service allows cross-origin calls only from the Tauri origins (`DESKTOP_ORIGINS` in
+`rcwa/service.py`), so other web pages open in a browser cannot call it.
+
+Development: `cd app; npm install; npm run dev` (the page proxies to a running service), or
+`npx tauri dev` for the window. `npx tauri build` makes the installer; it needs Rust and, on
+Windows, the MSVC build tools, so the installer is built by the workflow (artifact
+`rcwa-metalens-windows-setup`).
+
+Checked: the interface in Chromium (all four tabs, a test job with log and files, no console
+errors); the window on Linux (Xvfb): it started its own service, loaded the schema and data
+through CORS, and closing it stopped that service; with a service already running it used that
+one and left it running after closing. The Windows installer has not been run yet.
+
 The service has no authentication and binds to 127.0.0.1 by default: it is meant for a front end
 on the same computer. Do not bind it to a network address.
 

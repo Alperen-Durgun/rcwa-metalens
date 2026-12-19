@@ -7,7 +7,9 @@ Needs the optional dependencies: pip install -e ".[service]"  (fastapi, uvicorn)
 
 Endpoints (JSON unless noted):
 
-    GET  /                             browser interface (rcwa/webui/index.html): recipe form, jobs, validation
+    GET  /                             interface (React build in rcwa/webui/app, source in app/): recipe form,
+                                       jobs, running computations, validation
+    GET  /classic                      the earlier single-file interface (rcwa/webui/index.html)
     GET  /health                       version, schema names
     GET  /schema/recipe-spec           JSON Schema of a recipe specification
     GET  /materials                    material names
@@ -60,6 +62,9 @@ def spec_json_schema():
     return s
 
 
+DESKTOP_ORIGINS = ("tauri://localhost", "http://tauri.localhost", "https://tauri.localhost")
+
+
 def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=2.0):
     from fastapi import FastAPI, HTTPException, Body
     from fastapi.responses import FileResponse
@@ -74,6 +79,16 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
         validation_dir = next((c for c in cands if os.path.isdir(c)), None)
     app = FastAPI(title="rcwa-metalens", version=__version__)
     app.state.store = store
+    # The desktop window (Tauri) loads the interface from its own origin and calls this service
+    # on 127.0.0.1; only those origins are allowed, so other web pages cannot use the service.
+    from fastapi.middleware.cors import CORSMiddleware
+    app.add_middleware(CORSMiddleware, allow_origins=list(DESKTOP_ORIGINS), allow_methods=["GET", "POST"],
+                       allow_headers=["Content-Type"])
+    webui = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webui")
+    app_dir = os.path.join(webui, "app")      # React build (app/, `npm run build`); committed, so no Node is needed
+    if os.path.isdir(os.path.join(app_dir, "assets")):
+        from fastapi.staticfiles import StaticFiles
+        app.mount("/assets", StaticFiles(directory=os.path.join(app_dir, "assets")), name="assets")
     if pump_seconds:                            # waiting jobs start even when nobody polls
         import threading
 
@@ -93,11 +108,19 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
         except KeyError:
             raise HTTPException(404, f"no job {jid}")
 
+    def page(path):
+        from fastapi.responses import HTMLResponse
+        with open(path, encoding="utf-8") as f:
+            return HTMLResponse(f.read())
+
     @app.get("/", include_in_schema=False)
     def index():
-        from fastapi.responses import HTMLResponse
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "webui", "index.html"), encoding="utf-8") as f:
-            return HTMLResponse(f.read())
+        built = os.path.join(app_dir, "index.html")
+        return page(built if os.path.isfile(built) else os.path.join(webui, "index.html"))
+
+    @app.get("/classic", include_in_schema=False)
+    def classic():
+        return page(os.path.join(webui, "index.html"))
 
     @app.get("/health")
     def health():

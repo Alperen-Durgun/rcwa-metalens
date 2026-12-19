@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* Desktop application, first version (roadmap phase 5, React + Tauri): the interface rewritten
+  as a React app (`app/`, build committed in `rcwa/webui/app`, served at `/`; the earlier page at
+  `/classic`), a Tauri window that starts and stops its own local service, CORS limited to the
+  Tauri origins, and a workflow that checks the committed build and makes a per-user Windows
+  installer (docs/service.md).
+
 ### Found — a wider rim fixes the efficiency, not the focus (a-Si D 6 / f 6)
 
 * `rim_margin = 0.75` um: relative efficiency 0.796 against FDTD 0.789 (validated rim: 0.824), rim
