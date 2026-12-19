@@ -26,12 +26,20 @@ from .layer import modes_from_ER, layer_smatrix
 from .redheffer import transmit_cascade
 
 
-def stretch_profile(N, L, w, a):
+def stretch_profile(N, L, w, a, profile="quadratic"):
     """1/s at the N raster points x_p = p L / N (FFT positions, as convmat2d assumes) of a period L
     with a PML of width w at both ends (the cell is centred at L/2 - L/(2N), like a raster of N
-    pixel centres). Optics convention; returns 1/s."""
+    pixel centres). Optics convention; returns 1/s.
+    profile "quadratic": s = 1 + i a t^2 (t = depth into the PML / w).
+    profile "tan": a real stretch of the PML to infinity (x' = w tan(pi t / 2) / (pi / 2)) times a
+    complex factor, 1/s = cos^2(pi t / 2) / (1 + i a / 3), after Hugonin & Lalanne, JOSA A 22, 1844
+    (2005); a = 3 gives the factor 1 + i. Less sensitive to the strength (docs/oda.md)."""
     x = (np.arange(N) + 0.5) * L / N                    # pixel centres, as the eps rasters
     d = np.maximum(np.maximum(w - x, x - (L - w)), 0.0) / w if w > 0 else np.zeros(N)
+    if profile == "tan":
+        return np.where(d > 0, np.cos(np.pi * d / 2) ** 2 / (1 + 1j * a / 3.0), 1.0).astype(complex)
+    if profile != "quadratic":
+        raise ValueError(f"unknown PML profile {profile!r}")
     s = 1.0 + 1j * a * d ** 2
     return 1.0 / s
 
@@ -54,7 +62,7 @@ def _homog_modes(er, KX, KY, P, key=None):
 
 
 def solve_pml(lam0, er_ref, er_trn, Lx, Ly, layers, Mx, My, pml=(0.0, 0.0, 0.0), pol=(0., 1.), z=0.0,
-              Nstretch=512):
+              Nstretch=512, profile="quadratic"):
     """Normal incidence from the reference medium (below) through `layers` into the transmission
     medium. pml = (w_x, w_y, a): PML widths (um) at both ends of each direction and strength.
     Returns dict(orders=(mx, my), ex, ey (Fourier coefficients of the transmitted field at height
@@ -69,11 +77,11 @@ def solve_pml(lam0, er_ref, er_trn, Lx, Ly, layers, Mx, My, pml=(0.0, 0.0, 0.0),
     kx = (-MXf * (lam0 / Lx)).astype(complex); ky = (-MYf * (lam0 / Ly)).astype(complex)
     wx, wy, a = pml
     # stretch (optics convention), then the solver convention: conjugate
-    ix = np.conj(stretch_profile(Nstretch, Lx, wx, a)); iy = np.conj(stretch_profile(Nstretch, Ly, wy, a))
+    ix = np.conj(stretch_profile(Nstretch, Lx, wx, a, profile)); iy = np.conj(stretch_profile(Nstretch, Ly, wy, a, profile))
     Fx = convmat2d(np.tile(ix[:, None], (1, 2 * Py + 1)), Px, Py) if (wx > 0 and a) else np.eye(P, dtype=complex)
     Fy = convmat2d(np.tile(iy[None, :], (2 * Px + 1, 1)), Px, Py) if (wy > 0 and a) else np.eye(P, dtype=complex)
     KX = Fx * kx[None, :]; KY = Fy * ky[None, :]          # [[1/s]] @ diag(k)
-    hkey = (lam0, Lx, Ly, Mx, My, tuple(pml), Nstretch)
+    hkey = (lam0, Lx, Ly, Mx, My, tuple(pml), Nstretch, profile)
     Wg, Vg, _ = _homog_modes(1.0 + 0j, KX, KY, P, hkey)
     Sls = []
     for eps2d, d in layers:

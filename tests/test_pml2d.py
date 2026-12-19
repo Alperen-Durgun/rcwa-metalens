@@ -23,3 +23,19 @@ def test_pml_leaves_a_uniform_slab_unchanged():
 def test_stretch_profile():
     inv = pml2d.stretch_profile(100, 1.0, 0.2, 3.0)
     assert np.allclose(inv[30:70], 1.0) and np.all(np.imag(inv[:20]) < 0) and abs(inv[0] - inv[-1]) < 1e-12
+
+
+def test_tan_profile_and_job_spec():
+    """The "tan" PML profile: 1 inside, 1/(1 + i a/3) at the PML entrance, 0 at the outer edge;
+    the quadratic profile keeps the two-field job form so cached solves stay valid."""
+    import pytest
+    from rcwa import oda
+    inv = pml2d.stretch_profile(512, 3.0, 0.5, 3.0, "tan")
+    x = (np.arange(512) + 0.5) * 3.0 / 512
+    inside = (x > 0.5) & (x < 2.5)
+    assert np.allclose(inv[inside], 1.0) and abs(inv[0]) < 1e-3 and abs(inv[-1]) < 1e-3
+    j = int(np.nonzero(x < 0.5)[0][-1])                      # last point inside the PML
+    assert abs(inv[j] - 1 / (1 + 1j)) < 0.02
+    with pytest.raises(ValueError):
+        pml2d.stretch_profile(16, 1.0, 0.2, 3.0, "cubic")
+    assert oda._pml_spec(1, 3.0, "quadratic") == (1, 3.0) and oda._pml_spec(1, 3.0, "tan") == (1, 3.0, "tan")

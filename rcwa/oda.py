@@ -89,6 +89,12 @@ def _super_job(job):
     return _super_job_compute(job)
 
 
+def _pml_spec(cells, strength, profile):
+    """The PML part of a job; the quadratic profile keeps the two-field form of earlier runs, so
+    their cached solves stay valid."""
+    return (int(cells), float(strength)) if profile == "quadratic" else (int(cells), float(strength), str(profile))
+
+
 def _tracked_job(arg):
     """_super_job plus a progress marker for the run registry (rcwa/runs.py)."""
     import time
@@ -117,7 +123,7 @@ def _super_job_compute(job):
     (sizes, shape, L, N, n_pillar, n_sub, n_exit, H, lam0, Mc, z, pol, prop_only) = job[:13]
     film = job[13] if len(job) > 13 else None          # None or (mask (nN x nN), thickness, eps)
     u = int(job[14]) if len(job) > 14 and job[14] else 0   # > 0: also return u x u samples of the central cell
-    pml = job[15] if len(job) > 15 else None           # None or (cells, strength): non-periodic supercell
+    pml = job[15] if len(job) > 15 else None           # None or (cells, strength[, profile]): non-periodic supercell
     sizes = np.asarray(sizes, float); n = sizes.shape[0]; k = (n - 1) // 2
     eps = np.empty((n * N, n * N), complex)
     for i in range(n):
@@ -133,7 +139,8 @@ def _super_job_compute(job):
     if pml:
         from . import pml2d
         r = pml2d.solve_pml(lam0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M,
-                            pml=(pml[0] * L, pml[0] * L, pml[1]), pol=p, z=z)
+                            pml=(pml[0] * L, pml[0] * L, pml[1]), pol=p, z=z,
+                            profile=pml[2] if len(pml) > 2 else "quadratic")
         comp = "ey" if pol == "y" else "ex"; dx = L / N; x0 = k * L - dx / 2
         a = pml2d.cell_average(r, x0, x0, L, comp)
         if not u:
@@ -178,7 +185,8 @@ def _canonical(P):
 
 def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n_jobs=None, log=None,
               aperture_radius=None, film_thickness=0.1, film_eps=-1000 + 100j, include_rim=False,
-              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_scope="rim", run_label=None):
+              subsample=0, rim_margin=0.0, pml_cells=0, pml_strength=3.0, pml_scope="rim", run_label=None,
+              pml_profile="quadratic"):
     """Overlapping-domain aperture field of a lens design (rcwa.design.design_lens output).
     Returns dict(E0 (cell field, physics convention, same normalisation as design["E0"]),
     ratio (E_super / E_uniform per cell), n_solves, settings).
@@ -205,6 +213,8 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     uniform reference patch of (2k+1)^2 identical cells, is surrounded by w empty cells (film
     continued where it applies) that hold a perfectly matched layer of strength pml_strength, so
     the neighbourhood is not repeated; the "propagating" variant then equals the all-orders one.
+    pml_profile: "quadratic" (default, the validated runs) or "tan" (real stretch to infinity times a
+    complex factor, after Hugonin & Lalanne 2005; pml2d.stretch_profile).
     pml_scope: which cells get the non-periodic frame - "rim" (default: the rim cells outside the
     lens, whose light comes from the edge scattering a periodic frame repeats; the lens cells keep
     the periodic supercell, converged there), "edge" (every cell whose padded window reaches the
@@ -265,7 +275,7 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
             index[key] = len(jobs)
             film = None if F is None else (flips[op](F).copy(), float(film_thickness), film_eps)
             if mode == "pml":
-                extra = (film, int(subsample), (int(pml_cells), float(pml_strength)))
+                extra = (film, int(subsample), _pml_spec(pml_cells, pml_strength, pml_profile))
             else:
                 extra = ((film,) if film is not None else ()) if not subsample else (film, int(subsample))
             jobs.append((flips[op](P).copy(),) + common + extra)
@@ -273,7 +283,7 @@ def oda_field(design, k=1, Mc=4, N=96, z=0.0, pol="y", propagating_only=False, n
     ujobs = []
     for mode, sz in uniq:
         if mode == "pml":   # the uniform reference: a (2k+1)^2 patch of the size, in the same PML frame
-            ujobs.append((np.pad(np.full((n, n), sz), pml_cells),) + common + (None, 0, (int(pml_cells), float(pml_strength))))
+            ujobs.append((np.pad(np.full((n, n), sz), pml_cells),) + common + (None, 0, _pml_spec(pml_cells, pml_strength, pml_profile)))
         else:
             ujobs.append((np.full((1, 1), sz),) + common)          # periodic single cell = uniform supercell
     if log:

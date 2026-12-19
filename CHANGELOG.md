@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added — PML profile option for the rim supercells
+
+* `oda_field(pml_profile="tan")` / `pml2d.stretch_profile(..., "tan")`: a real stretch to infinity
+  times a complex factor (after Hugonin & Lalanne 2005), half as sensitive to the strength as the
+  quadratic stretch (docs/oda.md). The default stays "quadratic"; its job form is unchanged, so
+  cached solves stay valid. The eight validated lenses are being recomputed with it.
+
 ### Changed — stricter V2 requirement of trust level T2
 
 * A passed small-lens FDTD record now counts only at an NA at least the recipe's and only when no
