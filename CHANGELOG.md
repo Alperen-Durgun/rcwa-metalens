@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Found — convergence and a learned model of the neighbour correction (docs/oda.md)
+
+* The per-cell correction does not converge by k = 3 in either frame (periodic: oscillates;
+  PML frame as in Lin & Johnson 2019: steps 0.05-0.19); the orders per cell are not the cause.
+  The high-fidelity prediction stays an empirical model, measured against FDTD.
+* `examples/42_oda_cache_inputs.py` stores the inputs beside 929 older cached solves. From them a
+  first learned coupling model predicts about half of the correction (5-fold, a few hundred
+  solves per wavelength); thousands are needed before it can be used.
+* Profile of one supercell and a ranked list of next steps.
+
 ### Added — the solve cache keeps the inputs of every neighbourhood
 
 * Beside each cached result (`<hash>.pkl`) the neighbourhood's job is stored (`<hash>.job.pkl`):

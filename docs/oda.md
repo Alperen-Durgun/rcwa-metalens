@@ -382,3 +382,96 @@ near field propagated with the same propagator, 8.727 um: +1.2 against +0.6 %). 
 lens where the mode does not improve the focus. With eight lenses the largest deviations are
 unchanged (focus 2.0 %, FWHM 2.5 / 3.3 %, efficiency 0.080); the mean focus deviation is +0.7 %.
 Unlike the D 6 a-Si lenses (focus -3.1 % and FWHM -6.4 %), the LPA passes on this larger lens.
+
+## Speed and accuracy: measurements and literature (2026-12-19)
+
+### Where the time goes
+
+One supercell, profiled on the 2-core cloud machine (k = 2, Mc = 2, with the aperture film):
+
+| Part | periodic frame (35 s) | PML frame (377 s) |
+|---|---|---|
+| eigenproblems of the patterned layers | 8 s | 42 s |
+| eigenproblems of the homogeneous media (cached after the first call) | - | 93 s |
+| S-matrix star products | 11 s | 79 s |
+| other linear solves | 10 s | 75 s |
+| layer S-matrices | 9 s | 68 s |
+
+The rim (PML) supercells dominate: on the a-Si D 10 lens 29 of 248 solves took about half the time.
+
+### Done
+
+* Transmission-only cascade (`redheffer.transmit_cascade`): the neighbour correction never needs
+  the reflection, so only the S22 blocks and the transmitted vector are carried through the
+  chain. Same results within 1e-9; 24-27 % less time per periodic or PML supercell.
+* Parallel supercell solves by default (min(3, cores - 1)) and one persistent solve cache for all
+  recipes, jobs and resumed runs, which now also keeps the inputs of every solve.
+
+### Convergence per cell: neither orders, nor the frame, nor k = 3 settle it
+
+Corrected ratio t_super / t_uniform of three lens cells of the TiO2 D 6 / f 6 lens
+(`workspace/pml_runs/mc_probe.py`, `pml_probe.py`, `examples/41_oda_k_convergence.py`):
+
+| Cell | frame | k = 1 | k = 2 | k = 3 |
+|---|---|---|---|---|
+| (2, 0) | periodic, Mc 2 | 1.055+0.065i | 1.114+0.037i | 1.018-0.072i |
+| | periodic, Mc 3 / 4 | 1.053+0.060i / 1.055+0.064i | 1.125+0.015i / 1.130+0.014i | - |
+| | PML, Mc 2 | 1.113+0.134i | 1.013-0.026i | - |
+| (3, 0) | periodic, Mc 2 | 1.001+0.094i | 1.094+0.385i | 1.174+0.126i |
+| | periodic, Mc 3 / 4 | 1.005+0.096i / 1.000+0.095i | 1.146+0.380i / 1.163+0.371i | 1.169+0.130i (Mc 3) |
+| | PML, Mc 2 | 0.998+0.207i | 1.126+0.111i | 1.255+0.162i |
+| (4, 0) | periodic, Mc 2 | 0.864+0.171i | 0.592+0.405i | 0.522+0.346i |
+| | periodic, Mc 3 / 4 | 0.875+0.143i / 0.876+0.132i | 0.652+0.426i / 0.689+0.419i | - |
+| | PML, Mc 2 | 0.587+0.212i | 0.562+0.257i | 0.643+0.321i |
+
+* Orders per cell (Mc) are not the cause: at fixed k they move the ratio by 0.01-0.07 (0.1 on
+  the small pillars of cell (4, 0)), the step in k is 0.1-0.36 and stays at Mc = 3.
+* The periodic frame oscillates in k: its periodic images interfere with the central cell, and
+  moving them changes the interference.
+* The PML frame of Lin and Johnson - the cell and its neighbours surrounded by absorbers, only the
+  central cell kept ([Opt. Express 27, 32445 (2019)](https://arxiv.org/pdf/1906.05376)) - removes
+  the images but does not converge by k = 3 either (steps 0.05-0.19), and at k = 3 the two frames
+  still differ by 0.08-0.12.
+* The absorber is itself a parameter: on a rim cell the ratio moves by 0.01-0.03 between PML
+  strengths 1.5 and 12 and by about 0.01 between one and two PML cells (k = 1). Hugonin and
+  Lalanne's PML as a nonlinear coordinate transform converges faster in the Fourier modal method
+  than a plain complex stretch like ours ([JOSA A 22, 1844 (2005)](https://hal-iogs.archives-ouvertes.fr/hal-00869730)).
+
+So the per-cell correction needs domains well beyond 7 x 7 cells (about 4 wavelengths) to
+converge, which is days per lens with this solver on a 4-thread PC. The agreement of the
+high-fidelity prediction with FDTD on eight lenses is empirical, and it is measured as such: the
+report quotes its spread against FDTD.
+
+### A learned coupling model: first test on the cached solves
+
+The solve cache now keeps inputs (and `examples/42_oda_cache_inputs.py` added them for 929 older
+results). From it, periodic lens-cell neighbourhoods without film (k = 2): 41 at 532 nm, 224 at
+633 nm, 148 at 940 nm. Predicting the corrected ratio from the 5 x 5 pillar sizes, 5-fold random
+cross-validation (optimistic: neighbourhoods of one lens can fall on both sides):
+
+| Wavelength | samples | correction size, median / 90 % | best model (extra trees), median / 90 % error |
+|---|---|---|---|
+| 532 nm | 41 | 0.061 / 0.136 | 0.033 / 0.052 (ridge, degree 2: 0.025 / 0.047) |
+| 633 nm | 224 | 0.088 / 0.272 | 0.046 / 0.110 |
+| 940 nm | 148 | 0.152 / 0.299 | 0.096 / 0.201 |
+
+A few hundred solves already predict about half of the correction. That is the route to lenses
+too large for supercells (published versions: [An et al., arXiv 2102.01761](https://arxiv.org/pdf/2102.01761);
+60 % less LPA error against FDTD with a DNN, [MERL TR2021-140](https://merl.com/publications/docs/TR2021-140.pdf);
+physics-informed networks with overlapping boundaries,
+[Zhelyeznyakov et al. 2023](https://www.nature.com/articles/s44172-023-00107-x)), but it needs
+thousands of solves per platform and a test on whole lenses against FDTD before it can be used.
+A different solver altogether - a GPU T-matrix method with exact interactions for 600 x 600
+wavelength surfaces ([Skarda et al., npj Comput. Mater. 2022](https://www.nature.com/articles/s41524-022-00774-y)) -
+is the other route and not an extension of this code.
+
+### Next steps, in order of value
+
+1. More independent FDTD records (1-4 FlexCredit each): the high-fidelity prediction's accuracy
+   is empirical, so its spread against FDTD is what the report can stand on.
+2. The rim above the film outside the aperture (the largest identified error, up to 3.7 % focus
+   on a-Si): a widened rim (`rim_margin`) is being tested on the a-Si D 6 / f 6 lens.
+3. Training data for a learned coupling model: about 1000 more k = 2 solves per platform
+   (roughly 3 h each with three parallel solves), then a test on whole lenses.
+4. A nonlinear-transform PML (Hugonin-Lalanne) for the rim supercells: fewer absorbing cells for
+   the same absorption, which is where most of the time goes.
