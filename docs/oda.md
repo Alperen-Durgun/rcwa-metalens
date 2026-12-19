@@ -432,10 +432,16 @@ Corrected ratio t_super / t_uniform of three lens cells of the TiO2 D 6 / f 6 le
   central cell kept ([Opt. Express 27, 32445 (2019)](https://arxiv.org/pdf/1906.05376)) - removes
   the images but does not converge by k = 3 either (steps 0.05-0.19), and at k = 3 the two frames
   still differ by 0.08-0.12.
-* The absorber is itself a parameter: on a rim cell the ratio moves by 0.01-0.03 between PML
-  strengths 1.5 and 12 and by about 0.01 between one and two PML cells (k = 1). Hugonin and
-  Lalanne's PML as a nonlinear coordinate transform converges faster in the Fourier modal method
-  than a plain complex stretch like ours ([JOSA A 22, 1844 (2005)](https://hal-iogs.archives-ouvertes.fr/hal-00869730)).
+* The absorber is itself a parameter. On two rim cells (k = 1): with our quadratic complex
+  stretch the ratio moves by 0.03-0.04 between strengths 1.5 and 12, and by 0.014-0.017 from one
+  to two PML cells. A Hugonin-Lalanne type transform - a real stretch to infinity (tan map, 1/s =
+  cos^2(pi t / 2)) times a complex factor 1 / (1 + i gamma) - moves it by 0.010-0.022 between
+  gamma 0.5 and 2 and by 0.012-0.015 from one to two cells; at two cells the two profiles agree
+  within 0.009-0.014 ([JOSA A 22, 1844 (2005)](https://hal-iogs.archives-ouvertes.fr/hal-00869730);
+  `workspace/pml_runs` scripts). So one PML cell leaves an absorber error of about 0.015 on the
+  rim field either way; the nonlinear transform halves the dependence on the strength but does
+  not remove the width error. Not adopted: changing the profile changes every rim result, and the
+  eight validated lenses would have to be recomputed.
 
 So the per-cell correction needs domains well beyond 7 x 7 cells (about 4 wavelengths) to
 converge, which is days per lens with this solver on a 4-thread PC. The agreement of the
@@ -473,5 +479,6 @@ is the other route and not an extension of this code.
    on a-Si): a widened rim (`rim_margin`) is being tested on the a-Si D 6 / f 6 lens.
 3. Training data for a learned coupling model: about 1000 more k = 2 solves per platform
    (roughly 3 h each with three parallel solves), then a test on whole lenses.
-4. A nonlinear-transform PML (Hugonin-Lalanne) for the rim supercells: fewer absorbing cells for
-   the same absorption, which is where most of the time goes.
+4. A wider PML (two cells) or the nonlinear transform for the rim supercells, adopted only
+   together with a recomputation of the eight validated lenses: the absorber error is about
+   0.015 on the rim field, the width costs about 7 times per rim solve.
