@@ -140,3 +140,22 @@ def test_queue_runs_one_at_a_time_in_order(tmp_path):
     assert s.get(c)["state"] == "queued" and s.get(c)["pid"] is None
     s.resume(c)
     assert s.wait(c, timeout=60)["state"] == "done"
+
+
+def test_inner_progress_reaches_the_job(tmp_path, monkeypatch):
+    """Progress of a long inner step registered in rcwa/runs.py (e.g. the high-fidelity solves)
+    is copied into job["detail"] while the step runs, and removed when the job ends."""
+    monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("RCWA_JOB_DETAIL_SECONDS", "0.2")
+    s = jobs.JobStore(tmp_path / "jobs")
+    jid = s.submit("_test_inner", {"n": 6, "dt": 0.4, "hold": 1.0})
+    seen = set(); t0 = time.time()
+    while time.time() - t0 < 60:
+        j = s.get(jid)
+        if j.get("detail"):
+            seen.add(j["detail"])
+        if j["state"] in jobs.FINAL:
+            break
+        time.sleep(0.1)
+    assert j["state"] == "done" and "detail" not in j
+    assert any(d.startswith("inner: ") and " / 6" in d for d in seen), seen

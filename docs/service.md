@@ -24,7 +24,7 @@ store.resume(jid)       # runs a failed or cancelled job again into the same fol
 * The specification is checked before anything is queued (`recipe_run.load_spec`); a bad
   specification is refused with the same message as on the command line.
 * Progress comes from the pipeline's step lines (`[6/10] ...`).
-* Neighbour-correction solves are kept in `<root>/_odacache` (unless `$RCWA_ODA_CACHE` is set),
+* Neighbour-correction solves are kept in `~/.rcwa_metalens/odacache` (or `$RCWA_ODA_CACHE`), shared with the command line,
   so resuming a high-fidelity run does not repeat finished neighbourhoods.
 
 ## Live progress of any running computation

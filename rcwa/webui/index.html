@@ -185,7 +185,7 @@ async function refreshJobs() {
       : (j.state === "failed" || j.state === "cancelled") ? `<button class="small" data-act="resume" data-id="${j.id}">Resume</button>` : "";
     return `<tr class="click ${j.id === selected ? "sel" : ""}" data-id="${j.id}"><td>${esc(j.name || j.kind)}</td>` +
       `<td><span class="st ${j.state}">${j.state}</span></td><td><div class="bar"><i style="width:${pct}%"></i></div></td>` +
-      `<td class="note">${esc(j.error || j.step || "")}</td><td class="note">${esc(j.created ? new Date(j.created).toLocaleString() : "")}</td><td>${act}</td></tr>`;
+      `<td class="note">${esc(j.error || [j.step, j.detail].filter(Boolean).join(" - ") || "")}</td><td class="note">${esc(j.created ? new Date(j.created).toLocaleString() : "")}</td><td>${act}</td></tr>`;
   }).join("");
   if (selected) await refreshDetail();
 }
@@ -201,7 +201,7 @@ async function refreshDetail() {
   $("detail").hidden = false;
   $("dtitle").textContent = (j.name || j.kind) + " - " + j.state;
   const r = j.result || {};
-  $("dsummary").textContent = j.state === "done" ? `status ${r.status ?? ""}, trust level ${r.trust ?? ""}` : (j.error || j.step || "");
+  $("dsummary").textContent = j.state === "done" ? `status ${r.status ?? ""}, trust level ${r.trust ?? ""}` : (j.error || [j.step, j.detail].filter(Boolean).join(" - ") || "");
   const lg = await api(`/jobs/${selected}/log?offset=${logOffset}`);
   if (lg.text) { const el = $("log"); el.textContent += lg.text; el.scrollTop = el.scrollHeight; }
   logOffset = lg.offset;

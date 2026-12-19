@@ -11,6 +11,8 @@
 * Faster supercell solves: `redheffer.transmit_cascade` carries only the S22 blocks and the
   transmitted vector through the S-matrix chain (the neighbour correction never needs the
   reflection). Same results within 1e-9; 24-27 % less time per periodic or PML supercell.
+* Recipe jobs show the progress of the high-fidelity step (`job["detail"]`, also in the browser
+  interface) and use the same solve cache as the command line.
 
 ### Added — V2 record of the a-Si 940 nm D 10 / f 10 lens, a pre-registered check of the high-fidelity mode
 

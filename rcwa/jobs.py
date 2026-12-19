@@ -9,7 +9,7 @@ A job is a folder under a store root:
 Each job runs in its own process, so it survives a closed user interface, can be cancelled
 (the process is terminated) and cannot block the caller. States: queued -> running -> done |
 failed | cancelled; a failed or cancelled job can be resumed (run again into the same folder;
-neighbour-correction solves are kept in <root>/_odacache, so the expensive part is not repeated).
+neighbour-correction solves are kept in ~/.rcwa_metalens/odacache, so the expensive part is not repeated).
 
     store = JobStore("jobs")
     jid = store.submit("recipe", {"spec": spec_dict})
@@ -108,12 +108,23 @@ def _test_steps(params, out_dir, log):
     return {"steps": n}
 
 
+def _test_inner(params, out_dir, log):
+    from . import runs
+    n = int(params.get("n", 4))
+    log("[1/1] inner")
+    with runs.Run("inner", "test inner steps", total=n) as r:
+        for i in range(n):
+            time.sleep(float(params.get("dt", 0.3))); runs.mark(r.marker_dir, i)
+        time.sleep(float(params.get("hold", 1.0)))
+    return {"inner": n}
+
+
 def _test_fail(params, out_dir, log):
     log("[1/2] about to fail")
     raise RuntimeError(params.get("message", "planned failure"))
 
 
-KINDS = {"recipe": _run_recipe, "_test_steps": _test_steps, "_test_fail": _test_fail}
+KINDS = {"recipe": _run_recipe, "_test_steps": _test_steps, "_test_fail": _test_fail, "_test_inner": _test_inner}
 
 
 def validate(kind, params):
@@ -138,7 +149,6 @@ def _worker(root, jid):
     d = os.path.join(root, jid); jp = os.path.join(d, "job.json")
     job = _read_json(jp)
     out = os.path.join(d, "out"); os.makedirs(out, exist_ok=True)
-    os.environ.setdefault("RCWA_ODA_CACHE", os.path.join(root, "_odacache"))
     logf = open(os.path.join(d, "log.txt"), "a", encoding="utf-8", buffering=1)
     state = {"last": 0.0}
 
@@ -160,6 +170,7 @@ def _worker(root, jid):
     from . import runs
     run = runs.Run("job", f"{job['kind']} job {job.get('name') or ''} ({jid})".replace("  ", " "))
     state["run"] = run
+    stop = _start_detail_thread(job, jp)
     try:
         import warnings
         warnings.simplefilter("ignore")
@@ -169,9 +180,37 @@ def _worker(root, jid):
         logf.write(traceback.format_exc())
         job.update({"state": "failed", "error": f"{type(e).__name__}: {e}", "finished": _now()})
     finally:
+        stop()
         logf.close()
         run.close()
+        job.pop("detail", None)
         _write_json(jp, job)
+
+
+def _start_detail_thread(job, jp, every=None):
+    """Copy the progress of long inner steps (e.g. the high-fidelity solves registered in
+    rcwa/runs.py by this process) into job["detail"], so the service and the browser interface
+    show "123 / 248 neighbourhoods, about 40 min left" during a step. Returns a stop function."""
+    import threading
+    from . import runs
+    ev = threading.Event(); me = os.getpid()
+    every = every or float(os.environ.get("RCWA_JOB_DETAIL_SECONDS", "5"))
+
+    def loop():
+        while not ev.wait(every):
+            try:
+                inner = [r for r in runs.status() if r.get("pid") == me and r.get("kind") != "job" and r.get("total")]
+                if inner:
+                    r = inner[-1]
+                    txt = f"{r['kind']}: {r['done']} / {r['total']}"
+                    if "seconds_left" in r:
+                        txt += f", about {runs._fmt(r['seconds_left'])} left"
+                    if job.get("detail") != txt:
+                        job["detail"] = txt; _write_json(jp, job)
+            except Exception:                    # noqa: BLE001 - progress display only
+                pass
+    th = threading.Thread(target=loop, daemon=True); th.start()
+    return ev.set
 
 
 class JobStore:
@@ -251,7 +290,7 @@ class JobStore:
         for jid in sorted(os.listdir(self.root), reverse=True):
             if os.path.isfile(os.path.join(self.root, jid, "job.json")):
                 j = self.get(jid, pump=False)
-                out.append({k: j.get(k) for k in ("id", "kind", "name", "state", "progress", "step", "created", "finished", "error")})
+                out.append({k: j.get(k) for k in ("id", "kind", "name", "state", "progress", "step", "detail", "created", "finished", "error")})
         return out
 
     def log(self, jid, offset=0):
