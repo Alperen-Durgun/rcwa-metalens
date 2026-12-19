@@ -1,0 +1,38 @@
+{
+ "created": "2026-12-19T04:09:21",
+ "rcwa_version": "0.3.0",
+ "lens": {
+  "lam0": 0.94,
+  "L": 0.35,
+  "H": 0.42,
+  "D": 10.0,
+  "f": 10.0,
+  "material": "aSi_Pierce",
+  "D_lens": 10.149999999999999,
+  "NA": 0.4525560098323698
+ },
+ "settings": {
+  "k": 2,
+  "Mc": 2.0,
+  "subsample": 16,
+  "z_um": 0.05,
+  "pml_cells": 1,
+  "pml_strength": 3.0,
+  "pml_scope": "rim"
+ },
+ "lpa_z_focus": 8.775034183401905,
+ "z_focus": 8.835842655238963,
+ "fwhm": 0.9118487123537231,
+ "fwhm_par": 0.9911549903701934,
+ "eff_relative": 0.9041088798263742,
+ "fwhm_plane": "FDTD monitor plane (LPA focus)",
+ "at_own_focus": {
+  "fwhm": 0.9161693537716045,
+  "fwhm_par": 0.994326833704413,
+  "eff_relative": 0.9041092600702857
+ },
+ "rim_power_share": 0.0262951288769614,
+ "n_solves": 248,
+ "seconds": 3476,
+ "field_sha256": "5cb8407cea38cc64d7212fd83825e8c17a121ac4386f4221ea1c4cb8d761417c"
+}
