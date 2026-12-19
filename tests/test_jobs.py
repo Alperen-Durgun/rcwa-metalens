@@ -94,7 +94,7 @@ def test_service_endpoints(tmp_path):
     assert page.status_code == 200 and "<title>rcwa-metalens</title>" in page.text and "/schema/recipe-spec" in page.text
     assert "properties" in c.get("/schema/recipe-spec").json()
     assert "TiO2_Siefke" in c.get("/materials").json()["materials"]
-    assert c.get("/validation/v2").json()["lenses"] == 7
+    assert c.get("/validation/v2").json()["lenses"] == 8
     assert c.post("/jobs", json={"kind": "recipe", "params": {}}).status_code == 422
     r = c.post("/jobs", json={"kind": "_test_steps", "params": {"n": 2, "dt": 0.01}})
     assert r.status_code == 201

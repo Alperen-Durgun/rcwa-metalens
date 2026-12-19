@@ -73,6 +73,8 @@ sim = td.Simulation(size=(sx, sx, sz), grid_spec=td.GridSpec.auto(min_steps_per_
                     monitors=mons, run_time=a.run_time, boundary_spec=td.BoundarySpec.all_sides(td.PML()))
 SFX = ("" if a.shape == "circle" else "_" + a.shape) + (f"_{a.tag}" if a.tag else "")   # circle, no tag: original names
 PATH = os.path.join("workspace", f"tidy3d_V2_D{D:g}_f{F:g}{SFX}.hdf5")
+if not a.load and os.path.exists(PATH):        # never overwrite the raw data of another record
+    sys.exit(f"{PATH} exists (another lens or run with the same name); use a distinct --tag, e.g. the material")
 if a.load:
     data = td.SimulationData.from_file(PATH); cost = float("nan")
 else:

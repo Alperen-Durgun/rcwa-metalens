@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added — V2 record of the a-Si 940 nm D 10 / f 10 lens, a pre-registered check of the high-fidelity mode
+
+* The mode's prediction was committed (851705e) before the FDTD run (4.27 FlexCredit). Against
+  FDTD: focus +2.0 % (LPA +1.3 %), FWHM -1.2 / -0.6 % (LPA +3.6 / +0.6 %), relative efficiency
+  +0.022 (LPA +0.042). Both pass V2; the first lens where the mode's focus is not the closer one.
+  `validation/neighbour_correction.json` now has eight lenses (three independent).
+
+### Fixed
+
+* Example 20 overwrote the raw FDTD data of another lens with the same D, f and tag (the a-Si run
+  replaced the TiO2 D 10 / f 10 file; it was downloaded again from Tidy3D at no cost and
+  reproduces its record exactly). It now refuses to run when the file exists.
+
 ### Added — live progress view (`rcwa-metalens monitor`)
 
 * `rcwa/runs.py`: registry of running computations (one file per run, one marker per finished

@@ -172,8 +172,9 @@ absorbing half-space and the 1D TE/TM eigensolve), both fixed.
 **FDTD - focusing of small 3D lenses (V2).** Seven lenses on fused silica with an opaque aperture
 (`examples/20_lens_fdtd_aperture.py`, 25 grid steps per wavelength, records in `validation/`).
 Acceptance: focus within 3 %, FWHM within 5 %. The locally periodic prediction (LPA) passes on
-three; the neighbour correction (`rcwa/oda.py`, the recipe's optional high-fidelity mode) on all
-seven. The last two rows were run after the method was fixed.
+four; the neighbour correction (`rcwa/oda.py`, the recipe's optional high-fidelity mode) on all
+eight. The last three rows were run after the method was fixed (the a-Si D 10 prediction was
+committed before its FDTD run).
 
 | Lens (NA) | FDTD focus (um) | LPA | neighbour correction | relative efficiency FDTD / LPA / corrected |
 |---|---|---|---|---|
@@ -184,6 +185,7 @@ seven. The last two rows were run after the method was fixed.
 | 940 nm a-Si D 6 / f 12 (0.24) | 6.003 | +2.1 % (FWHM -6.4 %) | +0.7 % | 0.860 / 0.945 / 0.940 |
 | 633 nm TiO2 D 10 / f 10 (0.45) | 9.220 | +1.8 % | +1.0 % | 0.850 / 0.920 / 0.849 |
 | 633 nm TiO2 D 10 / f 20 (0.25) | 15.923 | +2.5 % | +1.6 % | 0.889 / 0.936 / 0.904 |
+| 940 nm a-Si D 10 / f 10 (0.45) | 8.666 | +1.3 % | +2.0 % | 0.882 / 0.924 / 0.904 |
 
 The LPA overestimates the relative efficiency by up to 0.16 because real lenses scatter more light
 to wide angles; recipe error budgets carry this as the model term. Details and limits of the
@@ -194,7 +196,7 @@ correction: `docs/oda.md`.
 * Lens designs use the **locally periodic approximation**: each pillar is simulated in an
   infinite array of identical neighbours. It degrades at high NA and for strongly coupled
   pillars; confirm a design with FDTD on a representative section. The optional high-fidelity
-  mode (neighbour correction) is closer to FDTD on seven small lenses but is experimental: it does
+  mode (neighbour correction) is closer to FDTD on eight small lenses (not on the focus of every one) but is experimental: it does
   not enter the trust level, takes hours for a few hundred pillars and is skipped above 800.
 * The built-in material tables are **approximate** (a few points across 0.45–0.70 µm). Thin-film
   indices depend on the deposition process — load measured data with

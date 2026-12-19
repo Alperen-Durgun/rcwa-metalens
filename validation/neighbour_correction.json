@@ -80,6 +80,17 @@
    "eff_relative": 0.9040621266648321,
    "rim_power_share": 0.03317883963286434,
    "fwhm_plane": "own focus (recipe high-fidelity mode)"
+  },
+  {
+   "record": "V2_lens_D10_f10_s25_aSi_Pierce_2026-12-19.json",
+   "independent": true,
+   "z_focus": 8.835842655238963,
+   "fwhm": 0.9118487123537231,
+   "fwhm_par": 0.9911549903701934,
+   "eff_relative": 0.9041088798263742,
+   "rim_power_share": 0.0262951288769614,
+   "fwhm_plane": "FDTD monitor plane",
+   "prediction": "validation/hf_predictions/aSi_Pierce_940_D10_f10_2026-12-18.json (committed before the FDTD run, 851705e)"
   }
  ]
 }

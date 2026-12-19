@@ -249,6 +249,7 @@ efficiency S_z):
 | 532 nm Si3N4 D 6 / f 12 | 8.569 / 838 / 0.932 | 8.376 / 836 / 0.950 | **8.308 / 832 / 0.956** | 8.240 / 832 / 0.925 | +0.8 %, 0.0 % |
 | 940 nm a-Si D 6 / f 12 | 6.128 / 1139 / 0.945 | 6.133 / 1275 / 0.923 | **6.047 / 1248 / 0.940** | 6.003 / 1217 / 0.860 | +0.7 %, +2.5 % |
 | **633 nm TiO2 D 10 / f 10** (independent check) | 9.382 / 686 / 0.920 | - | **9.314 / 671 / 0.849** | 9.220 / 667 / 0.850 | +1.0 %, +0.6 % |
+| **940 nm a-Si D 10 / f 10** (pre-registered) | 8.775 / 956 / 0.924 | - | **8.836 / 912 / 0.904** | 8.666 / 923 / 0.882 | +2.0 %, -1.2 % |
 
 The D 10 / f 10 lens (673 cells, 25-step FDTD record) was run only after the method was fixed:
 focus +1.0 % (+0.4 % against the FDTD near field through the same propagator), FWHM 671/721 nm
@@ -296,7 +297,7 @@ The FDTD FWHM is read in the monitor plane at the LPA focus (16.327 um), 0.4 um 
 `validation/neighbour_correction.json` holds the prediction of the mode for every V2 lens (the
 values in the tables above) and `budget.hf_model_term(vdir, NA)` turns them into the largest
 deviation from FDTD, with the same NA rule as the LPA model term: a lens counts when its NA is
-at least the recipe's. On all seven lenses: focus 2.0 %, FWHM 2.5 % / 3.3 % (perpendicular /
+at least the recipe's. On all eight lenses: focus 2.0 %, FWHM 2.5 % / 3.3 % (perpendicular /
 parallel), relative efficiency 0.080; the LPA on the same lenses 4.0 %, 6.5 % / 8.6 %, 0.157.
 The recipe report quotes these numbers under the high-fidelity table.
 
@@ -308,8 +309,8 @@ Proposed rule before the mode may replace the LPA term in the error budget (not 
 3. The rim power share is within a factor 1.5 of FDTD on those lenses, or its effect on the focus
    is bounded separately.
 
-Status (2026-12-18): 2 holds only for TiO2 recipes with NA <= 0.245 (the D 10 / f 20 and D 10 / f 10
-lenses); 1 is not met (next section); 3 holds inside the aperture but not above the film outside it
+Status (2026-12-19): 2 holds for TiO2 recipes with NA <= 0.245 (the D 10 / f 20 and D 10 / f 10
+lenses) and for recipes up to NA 0.45 on two platforms (TiO2 and a-Si D 10 / f 10); 1 is not met (next section); 3 holds inside the aperture but not above the film outside it
 (section after next).
 
 ## Convergence in k: not reached at k = 2 (lens cells)
@@ -330,7 +331,7 @@ Mc = 2) at k = 1, 2, 3, six distinct cells of the TiO2 D 6 / f 6 lens:
 | (3, 3) | 1.59 | 0.844 + 0.095i | 0.844 + 0.107i | 0.638 + 0.070i | 0.012 | 0.210 |
 
 The step from k = 2 to k = 3 is as large as the step from k = 1 to k = 2 (larger on three of six
-cells): the per-cell correction has not converged in k. The agreement with FDTD on seven lenses
+cells): the per-cell correction has not converged in k. The agreement with FDTD on eight lenses
 is therefore empirical - per-cell errors that partly average out in the focus - and not a
 converged result. Consequences: the mode stays out of the trust level and the budget; a converged
 correction needs either much cheaper solves (roadmap phase 2) or a formulation without the
@@ -359,3 +360,25 @@ near field with and without it moves the focus by +0.003 to +0.12 um on the TiO2
 lenses and by -0.17 um on both a-Si lenses (up to 3.7 %). A run with the rim widened by
 `rim_margin = 0.75` um (two more rings of cells over the film) on the Si3N4 D 6 / f 6 lens is in
 progress.
+
+## Third independent check: 940 nm a-Si D 10 / f 10 (prediction committed before the FDTD run)
+
+The high-fidelity prediction (`validation/hf_predictions/aSi_Pierce_940_D10_f10_2026-12-18.json`,
+commit 851705e, k = 2, Mc = 2, 248 supercell solves) was committed and pushed before the FDTD run
+started (record `validation/V2_lens_D10_f10_s25_aSi_Pierce_2026-12-19.json`, 25 steps per
+wavelength, 4.27 FlexCredit billed). 665 pillars, NA 0.45.
+
+| | LPA | high fidelity | FDTD | LPA - FDTD | high fidelity - FDTD |
+|---|---|---|---|---|---|
+| Focus (um) | 8.775 | 8.836 | 8.666 | +1.3 % | +2.0 % |
+| FWHM perp. to E (nm) | 956 | 912 | 923 | +3.6 % | -1.2 % |
+| FWHM par. to E (nm) | 1003 | 991 | 997 | +0.6 % | -0.6 % |
+| Relative efficiency (S_z) | 0.924 | 0.904 | 0.882 | +0.042 | +0.022 |
+| Rim power share | - | 2.6 % | 3.7 % | | |
+
+Both pass V2. The high-fidelity mode halves the efficiency error and is closer on the FWHM, but
+on this lens its focus is further from FDTD than the LPA's (+2.0 against +1.3 %; against the FDTD
+near field propagated with the same propagator, 8.727 um: +1.2 against +0.6 %). It is the first
+lens where the mode does not improve the focus. With eight lenses the largest deviations are
+unchanged (focus 2.0 %, FWHM 2.5 / 3.3 %, efficiency 0.080); the mean focus deviation is +0.7 %.
+Unlike the D 6 a-Si lenses (focus -3.1 % and FWHM -6.4 %), the LPA passes on this larger lens.

@@ -350,16 +350,16 @@ def test_high_fidelity_prediction_and_report_section():
 
 def test_hf_model_term_from_repository_records():
     """The high-fidelity model term reads validation/neighbour_correction.json against the V2
-    records: all seven lenses pass V2 with it, and it is closer to FDTD than the LPA on focus."""
+    records: all eight lenses pass V2 with it, and it is closer to FDTD than the LPA on focus."""
     from rcwa import budget
     vdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "validation")
     t = budget.hf_model_term(vdir)
-    assert len(t["files"]) == 7 and t["n_independent"] == 2
+    assert len(t["files"]) == 8 and t["n_independent"] == 3
     m, lm = t["metrics"], t["lpa_metrics"]
-    assert all(m[k]["n"] == 7 for k in m)
+    assert all(m[k]["n"] == 8 for k in m)
     assert m["z_focus"]["max_abs"] < 0.03 and m["fwhm"]["max_abs"] < 0.05 and m["fwhm_par"]["max_abs"] < 0.05
     assert m["z_focus"]["max_abs"] < lm["z_focus"]["max_abs"] and m["eff_relative"]["max_abs"] < lm["eff_relative"]["max_abs"]
     t3 = budget.hf_model_term(vdir, NA=0.3)                  # only the NA 0.45 lenses apply
-    assert len(t3["files"]) == 4
+    assert len(t3["files"]) == 5
     assert budget.hf_model_term(vdir, NA=0.6) is None and budget.hf_model_term(None) is None
-    assert "7 small lenses" in rr._hf_validation_text(vdir, 0.1)
+    assert "8 small lenses" in rr._hf_validation_text(vdir, 0.1)
