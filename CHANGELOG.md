@@ -7,6 +7,8 @@
 * Job kind `experiment` (`{"type": ..., "params": {...}}`, parameters checked against the
   command line's list), `GET /experiment-types`, and an "Other experiment" form in the browser
   interface; figures and `report.md` in the job folder. Checked in Chromium with `grating`.
+* `GET /runs` and a "Running now on this computer" panel (any computation registered in
+  `rcwa/runs.py`, with time left); recipe reports rendered with their tables in the browser.
 
 ### Changed — the high-fidelity prediction is part of every recipe
 

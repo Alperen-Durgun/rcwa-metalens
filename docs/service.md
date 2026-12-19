@@ -53,6 +53,7 @@ rcwa-metalens serve                 # http://127.0.0.1:8765, interactive API pag
 | GET | `/health` | version and schema names |
 | GET | `/schema/recipe-spec` | JSON Schema of a recipe specification, generated from `SPEC_FIELDS` |
 | GET | `/materials` | material names |
+| GET | `/runs` | everything running on this computer (also started from the command line), with progress and time left (`rcwa/runs.py`) |
 | GET | `/experiment-types` | the other experiment types (as `rcwa-metalens list`) with their parameters and defaults |
 | GET | `/validation/v2` | spread of the LPA and of the high-fidelity mode against the V2 FDTD lenses |
 | POST | `/jobs` | `{"kind": "recipe", "params": {"spec": {...}, "jobs": 2}}` or `{"kind": "experiment", "params": {"type": "grating", "params": {"period": 1.3}}}`; 422 with the reason when the input is invalid |
@@ -71,8 +72,10 @@ file, no internet access needed):
 * **New recipe** - a form built from the specification schema (required fields first, optional
   sections folded), material lists from the service. The specification is checked by the
   service; the reason for a refusal is shown under the button.
-* **Jobs** - every job with state, progress bar and current step, cancel and resume; for the
-  selected job the live log, the output files (links) and `report.md`.
+* **Jobs** - what is running on this computer (any registered computation, with time left), every
+  job with state, progress bar and current step (with the progress of the high-fidelity solves),
+  cancel and resume; for the selected job the live log, the output files (links) and `report.md`
+  rendered with its tables.
 * **Validation** - the largest deviation of the LPA and of the high-fidelity mode from the V2
   FDTD lenses.
 

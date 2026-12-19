@@ -11,6 +11,7 @@ Endpoints (JSON unless noted):
     GET  /health                       version, schema names
     GET  /schema/recipe-spec           JSON Schema of a recipe specification
     GET  /materials                    material names
+    GET  /runs                         running computations (also started outside the service), with time left
     GET  /experiment-types             the other experiment types with their parameters and defaults
     GET  /validation/v2                V2 FDTD lenses: LPA and high-fidelity spread against FDTD
     POST /jobs                         {"kind": "recipe", "params": {"spec": {...}, "jobs": 2}} -> job
@@ -109,6 +110,17 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
     @app.get("/materials")
     def mats():
         return {"materials": sorted(materials.list_materials())}
+
+    @app.get("/runs")
+    def active_runs():
+        """Everything registered in rcwa/runs.py (also computations started outside the
+        service): progress, time per step and estimated time left."""
+        from . import runs
+        out = []
+        for r in runs.status():
+            r = {k: v for k, v in r.items() if k != "cache_files"}
+            out.append(r)
+        return out
 
     @app.get("/experiment-types")
     def experiment_types():

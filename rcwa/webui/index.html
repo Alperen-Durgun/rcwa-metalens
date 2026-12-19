@@ -39,7 +39,10 @@
   .st { font-weight:600; font-size:12px; }
   .st.done { color:var(--good); } .st.failed { color:var(--bad); } .st.cancelled { color:var(--quiet); } .st.running, .st.queued { color:var(--warn); }
   pre { background:#0f1419; color:#e6e6e6; padding:10px; border-radius:6px; max-height:320px; overflow:auto; font-size:12px; white-space:pre-wrap; }
-  pre.report { background:#fff; color:var(--ink); border:1px solid var(--line); max-height:520px; }
+  div.report { border:1px solid var(--line); border-radius:6px; padding:4px 14px; max-height:620px; overflow:auto; }
+  div.report h1 { font-size:17px; } div.report h2 { font-size:15px; margin-top:16px; } div.report h3 { font-size:14px; }
+  div.report table { margin:8px 0; } div.report td, div.report th { font-size:12px; padding:3px 6px; }
+  div.report code { background:#f0f2f4; padding:0 3px; border-radius:3px; }
   .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   .note { color:var(--quiet); font-size:12px; }
   a { color:var(--accent); }
@@ -73,6 +76,10 @@
   </section>
   <section id="tab-jobs" hidden>
     <div class="card">
+      <h2>Running now on this computer</h2>
+      <div id="runs" class="note">-</div>
+    </div>
+    <div class="card">
       <h2>Jobs</h2>
       <table><thead><tr><th>Name</th><th>State</th><th>Progress</th><th>Step</th><th>Created</th><th></th></tr></thead><tbody id="jobrows"></tbody></table>
       <p class="note" id="nojobs">No jobs yet.</p>
@@ -85,7 +92,7 @@
         <div><h2>Files</h2><table><tbody id="files"></tbody></table></div>
       </div>
       <h2 style="margin-top:12px">Report</h2>
-      <pre class="report" id="report">No report yet.</pre>
+      <div class="report" id="report">No report yet.</div>
     </div>
   </section>
   <section id="tab-val" hidden>
@@ -237,9 +244,44 @@ async function refreshDetail() {
     const files = await api(`/jobs/${selected}/files`);
     $("files").innerHTML = files.map((f) => `<tr><td><a href="/jobs/${selected}/files/${encodeURI(f.path)}" target="_blank">${esc(f.path)}</a></td><td class="note">${(f.bytes / 1024).toFixed(1)} kB</td></tr>`).join("") || `<tr><td class="note">none yet</td></tr>`;
     if (files.some((f) => f.path === "report.md")) {
-      $("report").textContent = await (await fetch(`/jobs/${selected}/files/report.md`)).text();
+      $("report").innerHTML = md(await (await fetch(`/jobs/${selected}/files/report.md`)).text());
     } else $("report").textContent = "No report yet.";
   }
+}
+
+// ---- minimal Markdown (headings, tables, lists, bold, code) for the reports; everything escaped first
+function md(src) {
+  const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const lines = src.replace(/\r/g, "").split("\n"); let html = "", i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^#{1,4} /.test(l)) { const n = l.match(/^#+/)[0].length; html += `<h${n}>${inl(l.slice(n + 1))}</h${n}>`; i++; continue; }
+    if (/^\|/.test(l)) {
+      const rows = []; while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = (r) => r.replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const body = rows.filter((r) => !/^\|[\s|:-]+\|$/.test(r));
+      html += "<table>" + body.map((r, k) => "<tr>" + cells(r).map((c) => k === 0 ? `<th>${inl(c)}</th>` : `<td>${inl(c)}</td>`).join("") + "</tr>").join("") + "</table>";
+      continue;
+    }
+    if (/^[*-] /.test(l)) { html += "<ul>"; while (i < lines.length && /^[*-] /.test(lines[i])) html += `<li>${inl(lines[i++].slice(2))}</li>`; html += "</ul>"; continue; }
+    if (l.trim() === "") { i++; continue; }
+    const para = []; while (i < lines.length && lines[i].trim() !== "" && !/^(#|\||[*-] )/.test(lines[i])) para.push(lines[i++]);
+    html += `<p>${inl(para.join(" "))}</p>`;
+  }
+  return html;
+}
+
+// ---- running computations (rcwa/runs.py)
+async function refreshRuns() {
+  let rs; try { rs = await api("/runs"); } catch (e) { return; }
+  if (!rs.length) { $("runs").textContent = "No active run."; return; }
+  const fmt = (s) => s < 120 ? Math.round(s) + " s" : (s < 7200 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h");
+  $("runs").innerHTML = "<table><tr><th>Run</th><th>Progress</th><th>Done</th><th>Time left</th><th>Now</th></tr>" + rs.map((r) => {
+    const pct = r.total ? Math.round(100 * r.done / r.total) : null;
+    return `<tr><td>${esc(r.label)}</td><td>${pct === null ? "-" : `<div class="bar"><i style="width:${pct}%"></i></div>`}</td>` +
+      `<td>${r.total ? `${r.done} / ${r.total} (${pct} %)` : "-"}</td><td>${r.seconds_left != null ? fmt(r.seconds_left) : "-"}</td>` +
+      `<td class="note">${esc(r.phase || "")}</td></tr>`;
+  }).join("") + "</table>";
 }
 
 // ---- validation
@@ -266,6 +308,7 @@ async function loadValidation() {
     $("xtype").innerHTML = xtypes.map((t) => `<option>${esc(t.name)}</option>`).join(""); renderX();
   } catch (e) { $("meta").textContent = "service not reachable: " + e.message; }
   refreshJobs(); setInterval(refreshJobs, 2000);
+  refreshRuns(); setInterval(refreshRuns, 5000);
 })();
 </script>
 </body>
