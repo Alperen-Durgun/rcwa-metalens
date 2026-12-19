@@ -79,7 +79,7 @@ def test_spec_schema_matches_the_specification_fields():
     sc = spec_json_schema()
     assert set(sc["properties"]) == set(SPEC_FIELDS)
     assert {"name", "wavelength_um", "material", "lens"} <= set(sc["required"])
-    assert sc["properties"]["high_fidelity"]["properties"]["enabled"] == {"type": "boolean", "default": False}
+    assert sc["properties"]["high_fidelity"]["properties"]["enabled"] == {"type": "boolean", "default": True}
     assert sc["properties"]["lens"]["required"] == ["diameter_um", "focal_um"]
 
 

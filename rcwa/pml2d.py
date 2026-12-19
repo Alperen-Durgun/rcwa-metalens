@@ -23,7 +23,7 @@ import numpy as np
 
 from .convmat import convmat2d, convmat2d_li
 from .layer import modes_from_ER, layer_smatrix
-from .redheffer import redheffer_star
+from .redheffer import transmit_cascade
 
 
 def stretch_profile(N, L, w, a):
@@ -75,28 +75,24 @@ def solve_pml(lam0, er_ref, er_trn, Lx, Ly, layers, Mx, My, pml=(0.0, 0.0, 0.0),
     KX = Fx * kx[None, :]; KY = Fy * ky[None, :]          # [[1/s]] @ diag(k)
     hkey = (lam0, Lx, Ly, Mx, My, tuple(pml), Nstretch)
     Wg, Vg, _ = _homog_modes(1.0 + 0j, KX, KY, P, hkey)
-    Sg = None
+    Sls = []
     for eps2d, d in layers:
         ER, ERx, ERy = convmat2d_li(np.asarray(eps2d, dtype=complex), Px, Py)
         W, V, lam = modes_from_ER(ER, KX, KY, ERx, ERy)
-        Sl = layer_smatrix(W, V, lam, k0, d, Wg, Vg)
-        Sg = Sl if Sg is None else redheffer_star(Sg, Sl)
+        Sls.append(layer_smatrix(W, V, lam, k0, d, Wg, Vg))
     n2 = 2 * P
-    if Sg is None:
-        Sg = (np.zeros((n2, n2), complex), np.eye(n2, dtype=complex), np.eye(n2, dtype=complex), np.zeros((n2, n2), complex))
     Wgi = np.linalg.inv(Wg); Vgi = np.linalg.inv(Vg)
     Wr, Vr, _ = _homog_modes(er_ref, KX, KY, P, hkey)
     A = Wgi @ Wr + Vgi @ Vr; B = Wgi @ Wr - Vgi @ Vr; Ai = np.linalg.inv(A)
-    Sref = (-Ai @ B, 2 * Ai, 0.5 * (A - B @ Ai @ B), B @ Ai)
+    ref21_22 = (0.5 * (A - B @ Ai @ B), B @ Ai)          # S21, S22 of the incidence side
     Wt, Vt, lt = _homog_modes(er_trn, KX, KY, P, hkey)
     A = Wgi @ Wt + Vgi @ Vt; B = Wgi @ Wt - Vgi @ Vt; Ai = np.linalg.inv(A)
-    Strn = (B @ Ai, 0.5 * (A - B @ Ai @ B), 2 * Ai, -Ai @ B)
-    S11, S12, S21, S22 = redheffer_star(redheffer_star(Sref, Sg), Strn)
+    trn11_21 = (B @ Ai, 2 * Ai)                          # S11, S21 of the exit side
     i0 = int(np.where((MXf == 0) & (MYf == 0))[0][0])
     esrc = np.zeros(n2, complex)
     esrc[i0] = pol[0]; esrc[P + i0] = pol[1]            # normal incidence: TM = x, TE = y
     csrc = np.linalg.solve(Wr, esrc)
-    ct = S21 @ csrc
+    ct = transmit_cascade(ref21_22, Sls, trn11_21, csrc)  # only the transmitted field is needed
     et = Wt @ (np.exp(-lt * k0 * z) * ct)
     return {"orders": (MXf, MYf), "ex": et[:P], "ey": et[P:], "k0": k0, "Lx": Lx, "Ly": Ly}
 

@@ -127,7 +127,7 @@ f: 20
 # height / period: optional, default the validated cell 0.60 / 0.375 um
 # shape, substrate, drc_profile, sidewall_deg, sigma_nm, bias_nm, index_dn, n_trial, seed,
 # M, n_sizes, fov_angles ("5, 10, 15"), fov_pol, jobs: optional, as in the specification
-# high_fidelity: true (or evet), hf_k, hf_max_pillars: optional high-fidelity prediction (below)
+# high_fidelity: on by default (false / hayır only for a quick check); hf_k, hf_max_pillars, hf_jobs (below)
 ---
 ```
 
@@ -142,13 +142,13 @@ note and no second `report.md`.
 (`Deneyler/`, `Raporlar/`, `Simulasyonlar/`) are then used, so the code can live outside the vault
 and a launcher in the vault sets the variable for the run.
 
-## High-fidelity prediction (optional, experimental)
+## High-fidelity prediction (part of every recipe)
 
 ```yaml
-high_fidelity: {enabled: true, k: 2, Mc: 2.0, subsample: 16, max_pillars: 800}
+high_fidelity: {enabled: true, k: 2, Mc: 2.0, subsample: 16, max_pillars: 1500, jobs: 0}   # the defaults
 ```
 
-adds a second prediction of focus, FWHM and relative efficiency next to the LPA values in R5
+Every recipe adds a second prediction of focus, FWHM and relative efficiency next to the LPA values in R5
 (`recipe.json`: `performance_high_fidelity`): the neighbour correction of `rcwa/oda.py` with the
 aperture film, the sub-cell near field and the rim cells in a non-periodic (PML) frame
 (docs/oda.md). It assumes an opaque aperture of radius D/2 + L/2 around the lens, as in the V2
@@ -156,7 +156,19 @@ FDTD records. On eight small lenses (three platforms, NA 0.24-0.45; three never 
 method was developed) it agreed with FDTD within 2.0 % in focus, 2.5 % / 3.3 % in FWHM and 0.08
 in relative efficiency, where the LPA was off by up to 4.0 %, 6.5 % / 8.6 % and 0.16. The report
 quotes this spread for the lenses whose NA is at least the recipe's (`budget.hf_model_term`, data
-in `validation/neighbour_correction.json`). It is experimental: it does not change the trust level or the
-error budget, and its cost grows with the pillar count (about 0.5-3 h for 200-700 pillars on a
-4-thread PC; lenses above `max_pillars` are skipped). Set `$RCWA_ODA_CACHE` to a folder to keep
-the solved neighbourhoods, so an interrupted or repeated run resumes.
+in `validation/neighbour_correction.json`). It does not change the trust level or the error
+budget, because it is not converged in the neighbourhood size k (docs/oda.md).
+
+Cost and settings:
+
+* `jobs` - parallel supercell solves; 0 means min(3, cores - 1). A non-periodic (PML) solve
+  needs about 1.5 GB.
+* Solved neighbourhoods are kept in `$RCWA_ODA_CACHE`, else `~/.rcwa_metalens/odacache`:
+  identical neighbourhoods recur between recipes of one platform, and an interrupted run resumes
+  where it stopped. `rcwa-metalens monitor` shows the progress and the time left.
+* The number of distinct neighbourhoods grows with the pillar count: about 250 solves for
+  600-700 pillars; serial on a 4-thread PC that took 3.7 h (TiO2 D 10 / f 20, before the faster
+  cascade). Parallel solves and the faster cascade shorten it; see docs/oda.md for measurements. Lenses above `max_pillars` (1500) get a
+  "not computed" line with the reason; a millimetre lens is out of reach of this method.
+* `enabled: false` (or `high_fidelity: false` in a request note) skips it, for quick checks and
+  tests only.

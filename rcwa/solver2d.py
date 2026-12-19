@@ -10,29 +10,31 @@ import numpy as np
 from .convmat import convmat2d, convmat2d_li
 from .layer import (check_energy, homogeneous_modes, modes_from_ER, layer_smatrix, rayleigh_safe_scale,
                     pq_matrices, modes_from_PQ)
-from .redheffer import redheffer_star
+from .redheffer import redheffer_star, transmit_cascade
 from . import symmetry as sym
 from scipy import sparse
 
 
 def solve_rcwa_2d(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol=(0., 1.),
-                  rule="li", symmetry="auto"):
+                  rule="li", symmetry="auto", transmission_only=False):
     """See _solve_full. symmetry="auto" (default) solves in the mirror-parity subspace when
     the incidence is normal, the polarization purely x or y and every layer raster is
     mirror-symmetric in x and y (rcwa/symmetry.py) - same result, much faster; anything else
     uses the full problem. symmetry=False forces the full problem. The result dict carries
-    "symmetry": True/False."""
+    "symmetry": True/False. transmission_only=True (full problem only): the transmitted orders
+    (tx, ty, orders, i0) without reflection, power or energy check, at about half the cascade cost
+    (redheffer.transmit_cascade); used by the neighbour correction."""
     if symmetry:
         r = _solve_sym(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol, rule)
         if r is not None:
             return r
-    r = _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol, rule)
+    r = _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol, rule, transmission_only)
     r["symmetry"] = False
     return r
 
 
 def _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My, pol=(0., 1.),
-                rule="li"):
+                rule="li", transmission_only=False):
     """Solve 2D RCWA.
 
     layers : [(eps2d, thickness), ...]  eps2d = (Nx, Ny) unit-cell sampling
@@ -68,6 +70,7 @@ def _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My
     WgiW = lambda Wm: Wm                      # the gap modes are W = I, so inv(Wg) @ W = W
     Z = np.zeros((2 * P, 2 * P), complex); Ipq = np.eye(2 * P, dtype=complex)
     Sg = None                                 # None = identity (no device layer yet)
+    Sls = []
 
     for eps2d, d in layers:
         if rule == "li":
@@ -79,23 +82,28 @@ def _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My
             ER = convmat2d(np.asarray(eps2d, dtype=complex), Px, Py)
             W, V, lam = modes_from_ER(ER, KX, KY)
         Sl = layer_smatrix(W, V, lam, k0, d, Wg, Vg)
+        if transmission_only:
+            Sls.append(Sl); continue
         Sg = Sl if Sg is None else redheffer_star(Sg, Sl)
-    if Sg is None:
+    if Sg is None and not transmission_only:
         Sg = (Z.copy(), Ipq.copy(), Ipq.copy(), Z.copy())
 
     Wref, Vref, KZref = homogeneous_modes(KX, KY, er_ref, 1.0)
     Aref = WgiW(Wref) + Vgi @ Vref
     Bref = WgiW(Wref) - Vgi @ Vref
     Ai = np.linalg.inv(Aref)
-    Sref = (-Ai @ Bref, 2 * Ai, 0.5 * (Aref - Bref @ Ai @ Bref), Bref @ Ai)
+    if transmission_only:
+        ref21_22 = (0.5 * (Aref - Bref @ Ai @ Bref), Bref @ Ai)
+    else:
+        Sref = (-Ai @ Bref, 2 * Ai, 0.5 * (Aref - Bref @ Ai @ Bref), Bref @ Ai)
 
     Wtrn, Vtrn, KZtrn = homogeneous_modes(KX, KY, er_trn, 1.0)
     Atrn = WgiW(Wtrn) + Vgi @ Vtrn
     Btrn = WgiW(Wtrn) - Vgi @ Vtrn
     Ti = np.linalg.inv(Atrn)
-    Strn = (Btrn @ Ti, 0.5 * (Atrn - Btrn @ Ti @ Btrn), 2 * Ti, -Ti @ Btrn)
-
-    S11, S12, S21, S22 = redheffer_star(redheffer_star(Sref, Sg), Strn)
+    if not transmission_only:
+        Strn = (Btrn @ Ti, 0.5 * (Atrn - Btrn @ Ti @ Btrn), 2 * Ti, -Ti @ Btrn)
+        S11, S12, S21, S22 = redheffer_star(redheffer_star(Sref, Sg), Strn)
 
     i0 = int(np.where((MXf == 0) & (MYf == 0))[0][0])
     delta = np.zeros(P, dtype=complex); delta[i0] = 1.0
@@ -110,6 +118,9 @@ def _solve_full(lam0, theta_deg, phi_deg, er_ref, er_trn, Lx, Ly, layers, Mx, My
     esrc = np.concatenate([Ppol[0] * delta, Ppol[1] * delta])
     csrc = np.linalg.solve(Wref, esrc)
 
+    if transmission_only:
+        tt = Wtrn @ transmit_cascade(ref21_22, Sls, (Btrn @ Ti, 2 * Ti), csrc)
+        return dict(tx=tt[:P], ty=tt[P:], i0=i0, zeroth_index=i0, orders=(MXf, MYf), transmission_only=True)
     cref = S11 @ csrc; ctrn = S21 @ csrc
     rt = Wref @ cref; tt = Wtrn @ ctrn
     rx, ry = rt[:P], rt[P:]; tx, ty = tt[:P], tt[P:]

@@ -13,7 +13,8 @@ from rcwa import recipe_run as rr
 
 BASE = {"name": "t", "wavelength_um": 0.633, "material": "TiO2_Siefke",
         "lens": {"diameter_um": 4.0, "focal_um": 6.0},
-        "unit_cell": {"height_um": 0.60, "period_um": 0.375}}
+        "unit_cell": {"height_um": 0.60, "period_um": 0.375},
+        "high_fidelity": {"enabled": False}}     # minutes per run; covered by test_recipe_with_high_fidelity_default
 
 
 def _spec(**changes):
@@ -35,7 +36,9 @@ def test_spec_defaults_and_normalization():
     assert s["fabrication"]["drc_profile"] == "recipe_search_default" and s["fabrication"]["sidewall_deg"] == 90.0
     assert s["tolerance"] == {"sigma_nm": 3.0, "bias_nm": 4.0, "index_dn": 0.02, "n_trial": 10, "seed": 0}
     assert s["numerics"] == {"M": 9, "n_sizes": 20}
-    assert s["high_fidelity"] == {"enabled": False, "k": 2, "Mc": 2.0, "subsample": 16, "max_pillars": 800}
+    assert s["high_fidelity"] == {"enabled": False, "k": 2, "Mc": 2.0, "subsample": 16, "max_pillars": 1500, "jobs": 0}
+    d = {k: v for k, v in BASE.items() if k != "high_fidelity"}
+    assert rr.load_spec(d)["high_fidelity"]["enabled"] is True           # part of every recipe by default
     assert isinstance(s["lens"]["diameter_um"], float)
     assert BASE["lens"] == {"diameter_um": 4.0, "focal_um": 6.0}           # input not modified
 
@@ -344,7 +347,7 @@ def test_high_fidelity_prediction_and_report_section():
     assert 0 < h["z_focus_um"] < 1.5 * 3.0 and 0 < h["eff_relative"] <= 1 and 0 < h["rim_power_share"] < 0.5
     pf = {"z_focus_um": 3.0, "fwhm_um": 0.5, "fwhm_par_um": 0.5, "eff_relative": 0.9}
     sec = rr._hf_section(h, pf)
-    assert "High-fidelity prediction (experimental)" in sec and "| Focus (um) |" in sec
+    assert "High-fidelity prediction (neighbour correction)" in sec and "| Focus (um) |" in sec
     assert "Not computed" in rr._hf_section(sk, pf)
 
 
@@ -363,3 +366,27 @@ def test_hf_model_term_from_repository_records():
     assert len(t3["files"]) == 5
     assert budget.hf_model_term(vdir, NA=0.6) is None and budget.hf_model_term(None) is None
     assert "8 small lenses" in rr._hf_validation_text(vdir, 0.1)
+
+
+def test_recipe_with_high_fidelity_default(tmp_path, monkeypatch):
+    """A recipe without a high_fidelity section computes it (tiny lens, cheap settings), with the
+    solve cache in the default place unless $RCWA_ODA_CACHE is set, and reports it in R5."""
+    monkeypatch.setenv("RCWA_ODA_CACHE", str(tmp_path / "cache"))
+    monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path / "runs"))
+    s = {k: v for k, v in BASE.items() if k != "high_fidelity"}
+    s.update(name="hf", lens={"diameter_um": 1.5, "focal_um": 3.0},
+             high_fidelity={"k": 1, "Mc": 1.0, "subsample": 4, "jobs": 1})
+    r = rr.run_recipe(s, str(tmp_path / "hf"), validation_dir=None, log=lambda *a: None)
+    h = r["performance_high_fidelity"]
+    assert h is not None and "skipped" not in h and h["parallel_solves"] == 1
+    assert 0 < h["z_focus_um"] < 6.0 and 0 < h["eff_relative"] <= 1
+    assert os.listdir(tmp_path / "cache")                     # solved neighbourhoods kept
+    rep = (tmp_path / "hf" / "report.md").read_text(encoding="utf-8")
+    assert "### High-fidelity prediction (neighbour correction)" in rep
+    assert os.environ["RCWA_ODA_CACHE"] == str(tmp_path / "cache")       # restored
+
+
+def test_hf_workers_and_cache_dir(monkeypatch):
+    assert rr.hf_workers(5) == 5 and 1 <= rr.hf_workers(0) <= 3
+    monkeypatch.delenv("RCWA_ODA_CACHE", raising=False)
+    assert rr.hf_cache_dir().endswith(os.path.join(".rcwa_metalens", "odacache"))

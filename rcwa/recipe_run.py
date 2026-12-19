@@ -53,8 +53,10 @@ SPEC_FIELDS = {
                   "index_dn": (float, 0.02, False), "n_trial": (int, 10, False), "seed": (int, 0, False)},
     "numerics": {"M": (int, 9, False), "n_sizes": (int, 20, False)},
     "field_of_view": {"angles_deg": (list, None, False), "pol": (str, "TE", False)},
-    "high_fidelity": {"enabled": (bool, False, False), "k": (int, 2, False), "Mc": (float, 2.0, False),
-                      "subsample": (int, 16, False), "max_pillars": (int, 800, False)},
+    # neighbour-corrected prediction, part of every recipe (enabled: false only for quick tests);
+    # jobs: parallel supercell solves (0 = automatic), cache: folder of solved neighbourhoods
+    "high_fidelity": {"enabled": (bool, True, False), "k": (int, 2, False), "Mc": (float, 2.0, False),
+                      "subsample": (int, 16, False), "max_pillars": (int, 1500, False), "jobs": (int, 0, False)},
 }
 # Single-parameter, C4-symmetric pillars (polarization-independent at normal incidence; the size is
 # the diameter or the side). Two-parameter shapes (rect, ellipse, cross) need size errors and DRC
@@ -523,11 +525,26 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
 HF_Z = 0.05          # near-field plane above the pillar tops (um), as the FDTD V2 records
 
 
-def high_fidelity(d, hf, log=print, n_jobs=1, validation_dir=None):
-    """Optional high-fidelity prediction (experimental; docs/oda.md): neighbour correction with
+def hf_workers(requested=0):
+    """Parallel supercell solves for the high-fidelity step: the request, else min(3, cores - 1).
+    A non-periodic (PML) solve needs about 1.5 GB, so more than three rarely pays on 8 GB."""
+    if requested and requested > 0:
+        return int(requested)
+    return max(1, min(3, (os.cpu_count() or 2) - 1))
+
+
+def hf_cache_dir():
+    """Solved neighbourhoods are kept between runs (identical ones recur across recipes of a
+    platform and after an interruption): $RCWA_ODA_CACHE, else ~/.rcwa_metalens/odacache."""
+    return os.environ.get("RCWA_ODA_CACHE") or os.path.join(os.path.expanduser("~"), ".rcwa_metalens", "odacache")
+
+
+def high_fidelity(d, hf, log=print, n_jobs=None, validation_dir=None):
+    """High-fidelity prediction, computed for every recipe (docs/oda.md): neighbour correction with
     the aperture film, sub-cell near field, rim cells in a non-periodic (PML) frame. Assumes an
     opaque aperture of radius D/2 + L/2 around the lens, as in the V2 FDTD records. Not used for
-    the trust level or the error budget. Returns None when disabled, a dict with "skipped" when
+    the trust level or the error budget: it agrees with FDTD on eight lenses but is not converged
+    in k (docs/oda.md). Returns None when disabled, a dict with "skipped" when
     the lens is too large, else the metrics with the LPA values for comparison and, when
     validation_dir holds neighbour_correction.json, the measured spread of this model against
     FDTD on the lenses with an NA at least this lens's NA (budget.hf_model_term)."""
@@ -535,29 +552,38 @@ def high_fidelity(d, hf, log=print, n_jobs=1, validation_dir=None):
         return None
     n_cells = int(np.asarray(d["inside"]).sum())
     if n_cells > hf["max_pillars"]:
-        return {"skipped": f"{n_cells} pillars > max_pillars {hf['max_pillars']} (cost grows with the pillar count; "
-                           "about 0.5-3 h for 200-700 pillars on a 4-thread PC)"}
+        return {"skipped": f"{n_cells} pillars > max_pillars {hf['max_pillars']}: the number of distinct "
+                           "neighbourhoods, and the time, grow with the pillar count (hours for 600-700 pillars on a "
+                           "4-thread PC); raise high_fidelity.max_pillars to compute it"}
     import time
     from . import oda
-    log(f"  high-fidelity prediction: neighbour correction k = {hf['k']}, Mc = {hf['Mc']}, {n_cells} pillars "
-        "(set $RCWA_ODA_CACHE to keep solved neighbourhoods)")
+    nj = hf_workers(hf.get("jobs", 0) if n_jobs is None else n_jobs)
+    cdir = hf_cache_dir(); old = os.environ.get("RCWA_ODA_CACHE"); os.environ["RCWA_ODA_CACHE"] = cdir
+    log(f"  high-fidelity prediction: neighbour correction k = {hf['k']}, Mc = {hf['Mc']}, {n_cells} pillars, "
+        f"{nj} parallel solves, cache {cdir} (progress: rcwa-metalens monitor)")
     t0 = time.time()
     L = float(d["L"]); u = int(hf["subsample"])
-    o = oda.oda_field(d, k=int(hf["k"]), Mc=float(hf["Mc"]), z=HF_Z, n_jobs=n_jobs, aperture_radius=d["D_lens"] / 2 + L / 2,
-                      include_rim=True, subsample=u, pml_cells=1, pml_scope="rim",
-                      run_label=f"recipe high-fidelity prediction ({n_cells} pillars)")
+    try:
+        o = oda.oda_field(d, k=int(hf["k"]), Mc=float(hf["Mc"]), z=HF_Z, n_jobs=nj, aperture_radius=d["D_lens"] / 2 + L / 2,
+                          include_rim=True, subsample=u, pml_cells=1, pml_scope="rim",
+                          run_label=f"recipe high-fidelity prediction ({n_cells} pillars)")
+    finally:
+        if old is None:
+            os.environ.pop("RCWA_ODA_CACHE", None)
+        else:
+            os.environ["RCWA_ODA_CACHE"] = old
     F = o["fine"]; dd = {**d, "E0": F, "L": L / u}
     a = dz.analyze_focus(dd, u=1, nz=NZ)
     v = dz.analyze_focus_vector(dd, u=1, z=a["z_focus"])
     lens = np.kron(np.pad(np.asarray(d["inside"], bool), o["pad"]), np.ones((u, u), bool))
     return {"model": ("neighbour correction (overlapping domains, k = %d, Mc = %g) with the aperture film, sub-cell "
-                      "near field at z = %.2f um, rim cells in a PML frame; experimental - not used for the trust "
-                      "level or the error budget (docs/oda.md)" % (hf["k"], hf["Mc"], HF_Z)),
+                      "near field at z = %.2f um, rim cells in a PML frame; not converged in k, so not used for the "
+                      "trust level or the error budget (docs/oda.md)" % (hf["k"], hf["Mc"], HF_Z)),
             "settings": dict(hf), "aperture_radius_um": float(d["D_lens"] / 2 + L / 2),
             "z_focus_um": float(a["z_focus"]) + HF_Z, "fwhm_um": float(v["fwhm_perp"]), "fwhm_par_um": float(v["fwhm_par"]),
             "eff_relative": float(v["eff_relative_Sz"]),
             "rim_power_share": float(np.sum(np.abs(F[~lens]) ** 2) / np.sum(np.abs(F) ** 2)),
-            "n_solves": int(o["n_solves"]), "seconds": round(time.time() - t0, 1),
+            "n_solves": int(o["n_solves"]), "seconds": round(time.time() - t0, 1), "parallel_solves": nj,
             "validation": _hf_validation_text(validation_dir, float(d["NA"]))}
 
 
@@ -582,12 +608,12 @@ def _hf_section(h, pf):
     if h is None:
         return ""
     if "skipped" in h:
-        return f"### High-fidelity prediction (experimental)\n\nNot computed: {h['skipped']}.\n"
+        return f"### High-fidelity prediction (neighbour correction)\n\nNot computed: {h['skipped']}.\n"
     rows = [("Focus (um)", pf["z_focus_um"], h["z_focus_um"], "%.3f"),
             ("FWHM perp. to E (nm)", pf["fwhm_um"] * 1000, h["fwhm_um"] * 1000, "%.0f"),
             ("FWHM par. to E (nm)", pf["fwhm_par_um"] * 1000, h["fwhm_par_um"] * 1000, "%.0f"),
             ("rel. efficiency", pf["eff_relative"], h["eff_relative"], "%.3f")]
-    t = ["### High-fidelity prediction (experimental)\n",
+    t = ["### High-fidelity prediction (neighbour correction)\n",
          f"{h['model']}. Opaque aperture of radius {h['aperture_radius_um']:.3f} um assumed. {h['validation']}. "
          f"{h['n_solves']} supercell solves, {h['seconds']:.0f} s.\n",
          "| | LPA | high fidelity |", "|---|---|---|"]

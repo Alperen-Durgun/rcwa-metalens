@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Changed — the high-fidelity prediction is part of every recipe
+
+* `high_fidelity.enabled` defaults to true; a request note needs no key (false / hayır only for a
+  quick check). Parallel supercell solves by default (`jobs`, 0 = min(3, cores - 1)), solved
+  neighbourhoods cached in `~/.rcwa_metalens/odacache` unless `$RCWA_ODA_CACHE` is set,
+  `max_pillars` 1500 (was 800). Still not used for the trust level (not converged in k).
+* Faster supercell solves: `redheffer.transmit_cascade` carries only the S22 blocks and the
+  transmitted vector through the S-matrix chain (the neighbour correction never needs the
+  reflection). Same results within 1e-9; 24-27 % less time per periodic or PML supercell.
+
 ### Added — V2 record of the a-Si 940 nm D 10 / f 10 lens, a pre-registered check of the high-fidelity mode
 
 * The mode's prediction was committed (851705e) before the FDTD run (4.27 FlexCredit). Against

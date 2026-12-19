@@ -172,7 +172,7 @@ absorbing half-space and the 1D TE/TM eigensolve), both fixed.
 **FDTD - focusing of small 3D lenses (V2).** Seven lenses on fused silica with an opaque aperture
 (`examples/20_lens_fdtd_aperture.py`, 25 grid steps per wavelength, records in `validation/`).
 Acceptance: focus within 3 %, FWHM within 5 %. The locally periodic prediction (LPA) passes on
-four; the neighbour correction (`rcwa/oda.py`, the recipe's optional high-fidelity mode) on all
+four; the neighbour correction (`rcwa/oda.py`, the high-fidelity prediction of every recipe) on all
 eight. The last three rows were run after the method was fixed (the a-Si D 10 prediction was
 committed before its FDTD run).
 
@@ -195,9 +195,10 @@ correction: `docs/oda.md`.
 
 * Lens designs use the **locally periodic approximation**: each pillar is simulated in an
   infinite array of identical neighbours. It degrades at high NA and for strongly coupled
-  pillars; confirm a design with FDTD on a representative section. The optional high-fidelity
-  mode (neighbour correction) is closer to FDTD on eight small lenses (not on the focus of every one) but is experimental: it does
-  not enter the trust level, takes hours for a few hundred pillars and is skipped above 800.
+  pillars; confirm a design with FDTD on a representative section. The high-fidelity
+  prediction (neighbour correction, computed for every recipe) is closer to FDTD on eight small
+  lenses (not on the focus of every one) but is not converged: it does not enter the trust level,
+  takes hours for 600-700 pillars on a 4-thread PC and is not computed above 1500.
 * The built-in material tables are **approximate** (a few points across 0.45–0.70 µm). Thin-film
   indices depend on the deposition process — load measured data with
   `materials.register_yaml(...)`. Reports print where the material data came from.

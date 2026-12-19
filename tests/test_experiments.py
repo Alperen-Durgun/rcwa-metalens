@@ -34,7 +34,7 @@ FAST = {
     "index_robustness": {"D_lens": 4.0, "f": 6.0, "M": 4, "n_dn": 3, "dn_max": 0.1},
     "metalens_large_tiled": {"D_lens": 15.0, "f": 20.0, "M": 4, "tile_cells": 30},
     "achromatic_design": {"D_lens": 4.0, "f": 8.0, "band": 0.06, "n_size": 3, "n_h": 2, "M": 4},
-    "recipe": {"D_lens": 4.0, "f": 6.0, "n_trial": 2},
+    "recipe": {"D_lens": 4.0, "f": 6.0, "n_trial": 2, "high_fidelity": "false"},
     "cell_optimize": {"M": 4, "N": 128, "max_evals": 8, "optimizer": "differential_evolution"},
 }
 
@@ -182,8 +182,10 @@ def test_recipe_spec_from_front_matter():
     assert s["field_of_view"]["angles_deg"] == [5.0, 10.0] and s["tolerance"] == {"sigma_nm": 2.0}
     from rcwa.recipe_run import load_spec
     load_spec(s)                                             # a valid specification
-    h = R._recipe_spec({"D_lens": "6", "f": "6", "high_fidelity": "evet", "hf_k": "1"}, "x")
-    assert h["high_fidelity"] == {"enabled": True, "k": 1} and load_spec(h)["high_fidelity"]["enabled"] is True
+    h = R._recipe_spec({"D_lens": "6", "f": "6", "hf_k": "1"}, "x")
+    assert h["high_fidelity"] == {"k": 1} and load_spec(h)["high_fidelity"]["enabled"] is True   # on by default
+    off = R._recipe_spec({"D_lens": "6", "f": "6", "high_fidelity": "hayır"}, "x")
+    assert load_spec(off)["high_fidelity"]["enabled"] is False
 
 
 def test_project_dir_vault_names(tmp_path, monkeypatch):

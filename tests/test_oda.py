@@ -113,3 +113,21 @@ def test_subsampled_near_field_is_symmetric_and_averages_to_the_cell_field():
     avg = F.reshape(Nc, 16, Nc, 16).mean(axis=(1, 3))
     m = o["cells"]
     assert np.max(np.abs(avg[m] - o["E0_all_orders"][m])) < 0.02 * np.abs(o["E0_all_orders"][m]).max()
+
+
+def test_transmission_only_cascade_equals_full_solve():
+    """solve_rcwa_2d(transmission_only=True) (redheffer.transmit_cascade) gives the same
+    transmitted orders as the full S-matrix cascade, also with a two-layer (film) stack."""
+    rng = np.random.default_rng(3)
+    sizes = rng.uniform(0.08, 0.3, (3, 3))
+    eps = np.empty((3 * N, 3 * N), complex)
+    for i in range(3):
+        for j in range(3):
+            eps[i * N:(i + 1) * N, j * N:(j + 1) * N] = oda._raster("circle", sizes[i, j], L, N, NP, 1.0)
+    film = eps.copy(); film[:N, :] = -1000 + 100j
+    for layers in ([(eps, H)], [(film, 0.1), (eps, H - 0.1)]):
+        a = solve_rcwa_2d(LAM, 0, 0, NS ** 2, 1.0, 3 * L, 3 * L, layers, 6, 6, pol=(0., 1.), symmetry=False)
+        b = solve_rcwa_2d(LAM, 0, 0, NS ** 2, 1.0, 3 * L, 3 * L, layers, 6, 6, pol=(0., 1.), symmetry=False,
+                          transmission_only=True)
+        assert np.allclose(a["ty"], b["ty"], atol=1e-12) and np.allclose(a["tx"], b["tx"], atol=1e-12)
+        assert b["transmission_only"] and "Rtot" not in b

@@ -1172,12 +1172,13 @@ def _recipe_spec(fm, name):
     for k, v in (("fabrication", fab), ("tolerance", tol), ("numerics", nm)):
         if v:
             spec[k] = v
-    hf = str(fm.get("high_fidelity", "")).strip().lower()
-    if hf in ("true", "yes", "1", "evet", "on"):
-        spec["high_fidelity"] = {"enabled": True}
-        for key, cast in (("hf_k", int), ("hf_max_pillars", int)):
-            if opt(key, cast) is not None:
-                spec["high_fidelity"][key[3:]] = opt(key, cast)
+    hf = str(fm.get("high_fidelity", "")).strip().lower()    # on by default; false/hayır only for quick checks
+    hfs = {"enabled": False} if hf in ("false", "no", "0", "hayır", "hayir", "off") else {}
+    for key, cast in (("hf_k", int), ("hf_max_pillars", int), ("hf_jobs", int)):
+        if opt(key, cast) is not None:
+            hfs[key[3:]] = opt(key, cast)
+    if hfs:
+        spec["high_fidelity"] = hfs
     if fm.get("fov_angles"):
         spec["field_of_view"] = {"angles_deg": [float(a) for a in re.split(r"[,; ]+", fm["fov_angles"].strip("[]")) if a],
                                  "pol": fm.get("fov_pol", "TE")}

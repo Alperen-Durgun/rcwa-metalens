@@ -133,7 +133,7 @@ def _super_job_compute(job):
             return (a, a)
         xs = x0 + (np.arange(u) + 0.5) * L / u
         return (a, a, pml2d.sample(r, xs, xs, comp))
-    r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M, pol=p)
+    r = solve_rcwa_2d(lam0, 0, 0, n_sub ** 2, n_exit ** 2, n * L, n * L, layers, M, M, pol=p, transmission_only=True)
     avg = (_cell_average(r, n * L, n, lam0, n_exit, z, pol, False, N=N),
            _cell_average(r, n * L, n, lam0, n_exit, z, pol, True, N=N))
     return avg + (_cell_samples(r, n * L, n, lam0, n_exit, z, pol, N, u),) if u else avg
