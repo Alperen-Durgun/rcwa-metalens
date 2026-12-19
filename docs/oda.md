@@ -479,10 +479,27 @@ is the other route and not an extension of this code.
 
 1. More independent FDTD records (1-4 FlexCredit each): the high-fidelity prediction's accuracy
    is empirical, so its spread against FDTD is what the report can stand on.
-2. The rim above the film outside the aperture (the largest identified error, up to 3.7 % focus
-   on a-Si): a widened rim (`rim_margin`) is being tested on the a-Si D 6 / f 6 lens.
+2. The rim above the film outside the aperture: a widened rim was tested (below); it fixes the
+   efficiency but not the focus, at three to four times the cost.
 3. Training data for a learned coupling model: about 1000 more k = 2 solves per platform
    (roughly 3 h each with three parallel solves), then a test on whole lenses.
 4. A wider PML (two cells) or the nonlinear transform for the rim supercells, adopted only
    together with a recomputation of the eight validated lenses: the absorber error is about
    0.015 on the rim field, the width costs about 7 times per rim solve.
+
+### Widened rim over the film (`rim_margin = 0.75` um), a-Si D 6 / f 6
+
+Two more rings of rim cells over the film (437 cells in the job list, 147 solves,
+16 010 s with two parallel solves on the 4-thread PC):
+
+| | rim 1 cell (validated) | rim + 0.75 um | FDTD |
+|---|---|---|---|
+| Focus (um) | 4.436 (-2.0 %) | 4.410 (-2.6 %) | 4.528 |
+| FWHM perp. / par. (nm) | 844 / 1045 | 826 / 1035 | 850 / 1012 |
+| Relative efficiency | 0.824 (+0.035) | 0.796 (+0.007) | 0.789 |
+| Rim power share | 5.9 % | 7.6 % | 9.3 % |
+
+The wider rim brings the light over the film and the efficiency close to FDTD, but the focus
+moves the wrong way (the FDTD near field says that light should lengthen the focus, here it
+shortens it) and the perpendicular FWHM gets worse. Not adopted as the default: mixed effect at
+three to four times the rim cost. It stays available as `rim_margin`.

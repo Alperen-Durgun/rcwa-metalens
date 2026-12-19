@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Found — a wider rim fixes the efficiency, not the focus (a-Si D 6 / f 6)
+
+* `rim_margin = 0.75` um: relative efficiency 0.796 against FDTD 0.789 (validated rim: 0.824), rim
+  power 7.6 against 9.3 %, but focus -2.6 % (was -2.0 %) at three to four times the rim cost. Not
+  the default (docs/oda.md).
+
 ### Added — PML profile option for the rim supercells
 
 * `oda_field(pml_profile="tan")` / `pml2d.stretch_profile(..., "tan")`: a real stretch to infinity
