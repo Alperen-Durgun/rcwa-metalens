@@ -131,3 +131,21 @@ def test_transmission_only_cascade_equals_full_solve():
                           transmission_only=True)
         assert np.allclose(a["ty"], b["ty"], atol=1e-12) and np.allclose(a["tx"], b["tx"], atol=1e-12)
         assert b["transmission_only"] and "Rtot" not in b
+
+
+def test_cache_keeps_the_inputs_beside_each_result(tmp_path, monkeypatch):
+    """With $RCWA_ODA_CACHE every solved neighbourhood is stored with its job (training data for
+    a learned coupling model); the stored job hashes to its result's file name."""
+    import hashlib
+    import os
+    import pickle
+    from rcwa import design as dz
+    monkeypatch.setenv("RCWA_ODA_CACHE", str(tmp_path)); monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path / "runs"))
+    d = dz.design_lens(LAM, 0.35, H, 1.4, 3.0, material="TiO2_t", n_sub=NS, sizes=dz.default_sizes(0.35, 8))
+    oda.oda_field(d, k=1, Mc=1, N=N, n_jobs=1)
+    res = sorted(f for f in os.listdir(tmp_path) if f.endswith(".pkl") and not f.endswith(".job.pkl"))
+    jobs = sorted(f for f in os.listdir(tmp_path) if f.endswith(".job.pkl"))
+    assert res and len(jobs) == len(res)
+    for f in jobs:
+        job = pickle.load(open(tmp_path / f, "rb"))
+        assert hashlib.sha256(pickle.dumps(oda._job_key(job))).hexdigest()[:32] + ".job.pkl" == f

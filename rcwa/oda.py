@@ -80,6 +80,11 @@ def _super_job(job):
         with open(fn + ".tmp", "wb") as fh:
             pickle.dump(out, fh)
         os.replace(fn + ".tmp", fn)
+        try:                                  # the inputs beside the result: training data for a learned
+            with open(os.path.join(cdir, h + ".job.pkl"), "wb") as fh:     # coupling model (docs/oda.md)
+                pickle.dump(job, fh)
+        except OSError:
+            pass
         return out
     return _super_job_compute(job)
 

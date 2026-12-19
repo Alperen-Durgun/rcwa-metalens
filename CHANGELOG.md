@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added — the solve cache keeps the inputs of every neighbourhood
+
+* Beside each cached result (`<hash>.pkl`) the neighbourhood's job is stored (`<hash>.job.pkl`):
+  training data for a learned coupling model, the route to lenses too large for the supercells
+  (docs/oda.md).
+
 ### Added — every experiment type as a job (service and browser interface)
 
 * Job kind `experiment` (`{"type": ..., "params": {...}}`, parameters checked against the
