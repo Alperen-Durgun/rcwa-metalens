@@ -394,3 +394,25 @@ def test_hf_workers_and_cache_dir(monkeypatch):
     assert rr.hf_workers(0) == 1                                    # 3 GB free: one solve at a time
     monkeypatch.delenv("RCWA_ODA_CACHE", raising=False)
     assert rr.hf_cache_dir().endswith(os.path.join(".rcwa_metalens", "odacache"))
+
+
+def test_lens_fullwave_needs_no_failed_record_at_the_recipe_na():
+    """Stricter V2 rule: a passed record at NA >= the recipe's, and no failed one there."""
+    ok, bad = {"passed": True, "NA": 0.45}, {"passed": False, "NA": 0.44}
+    assert rr.lens_fullwave_ok([ok], 0.40)
+    assert not rr.lens_fullwave_ok([ok, bad], 0.40)          # the a-Si case: D 6 failed, D 10 passed
+    assert rr.lens_fullwave_ok([ok, bad], 0.445)             # the failed lens has a lower NA than the recipe
+    assert not rr.lens_fullwave_ok([ok], 0.5)                # no record reaches the recipe NA
+    assert not rr.lens_fullwave_ok([], 0.2)
+    assert not rr.lens_fullwave_ok([{"passed": False, "NA": None}, ok], 0.2)
+
+
+def test_a_si_platform_is_not_t2_with_its_failed_records(tmp_path):
+    """With the repository records an a-Si recipe at NA 0.3 stays below T2 (failed D 6 records)."""
+    vdir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "validation")
+    s = {k: v for k, v in BASE.items()}
+    s.update(name="asi", wavelength_um=0.94, material="aSi_Pierce", unit_cell={"height_um": 0.42, "period_um": 0.35},
+             lens={"diameter_um": 4.0, "focal_um": 6.0})
+    r = rr.run_recipe(s, str(tmp_path / "asi"), validation_dir=vdir, log=lambda *a: None)
+    assert any(x["passed"] for x in r["validation"]["V2"]) and any(not x["passed"] for x in r["validation"]["V2"])
+    assert r["trust"]["checks"]["lens_fullwave"] is False and r["trust"]["level"] != "T2"

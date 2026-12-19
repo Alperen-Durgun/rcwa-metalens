@@ -346,6 +346,14 @@ def trust_level(checks):
     return "T2", ["fabrication_calibration (roadmap F4: measured SEM sizes and optics)"]
 
 
+def lens_fullwave_ok(v2, NA):
+    """V2 check of the trust level: at least one passed small-lens FDTD record of this platform
+    whose lens NA is at least the recipe's, and no failed one there (a record without an NA counts
+    as applying). A passed lens does not outweigh a failed one at the same or higher NA."""
+    app = [r for r in v2 if r.get("NA") is None or r["NA"] + 1e-3 >= NA]
+    return any(r["passed"] for r in app) and not any(not r["passed"] for r in app)
+
+
 CHECK_TEXT = {
     "material_sourced": "material data from a cited source (shipped dataset or your measured data)",
     "library_certified": "every pillar size used by the lens passes the M vs M+2 convergence certificate",
@@ -354,7 +362,7 @@ CHECK_TEXT = {
     "process_window": "size bias, random size error and film-index shift evaluated",
     "drc_clean": "design-rule check clean against the named profile (incl. aspect ratio)",
     "unit_cell_fullwave": "unit-cell FDTD record for this platform passed (V1)",
-    "lens_fullwave": "small-lens FDTD record for this platform passed (V2)",
+    "lens_fullwave": "small-lens FDTD record for this platform passed (V2) at an NA at least the lens NA, and none failed there",
     "error_budget": "error budget on the performance numbers (roadmap T2)",
 }
 
@@ -514,7 +522,7 @@ def run_recipe(spec, out_dir, validation_dir="auto", n_jobs=None, log=print):
               "robust_selection": robust,
               "process_window": True, "drc_clean": bool(rule["ok"]),
               "unit_cell_fullwave": any(r["passed"] for r in res["validation"]["V1"]),
-              "lens_fullwave": any(r["passed"] for r in res["validation"]["V2"]),
+              "lens_fullwave": lens_fullwave_ok(res["validation"]["V2"], float(d["NA"])),
               "error_budget": bool(bud["complete"])}
     level, missing = trust_level(checks)
     res["trust"] = {"level": level, "checks": checks, "next_level_needs": missing}

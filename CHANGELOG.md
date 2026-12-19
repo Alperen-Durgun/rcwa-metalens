@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed — stricter V2 requirement of trust level T2
+
+* A passed small-lens FDTD record now counts only at an NA at least the recipe's and only when no
+  record at or above that NA failed (`recipe_run.lens_fullwave_ok`). Consequence: a-Si recipes up
+  to NA 0.44 stay below T2 (failed D 6 records), TiO2 recipes are unchanged.
+
 ### Found — convergence and a learned model of the neighbour correction (docs/oda.md)
 
 * The per-cell correction does not converge by k = 3 in either frame (periodic: oscillates;
