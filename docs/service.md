@@ -53,8 +53,9 @@ rcwa-metalens serve                 # http://127.0.0.1:8765, interactive API pag
 | GET | `/health` | version and schema names |
 | GET | `/schema/recipe-spec` | JSON Schema of a recipe specification, generated from `SPEC_FIELDS` |
 | GET | `/materials` | material names |
+| GET | `/experiment-types` | the other experiment types (as `rcwa-metalens list`) with their parameters and defaults |
 | GET | `/validation/v2` | spread of the LPA and of the high-fidelity mode against the V2 FDTD lenses |
-| POST | `/jobs` | `{"kind": "recipe", "params": {"spec": {...}, "jobs": 2}}`; 422 with the reason when the specification is invalid |
+| POST | `/jobs` | `{"kind": "recipe", "params": {"spec": {...}, "jobs": 2}}` or `{"kind": "experiment", "params": {"type": "grating", "params": {"period": 1.3}}}`; 422 with the reason when the input is invalid |
 | GET | `/jobs`, `/jobs/{id}` | job list, one job |
 | GET | `/jobs/{id}/log?offset=N` | log text from byte N and the next offset |
 | POST | `/jobs/{id}/cancel`, `/jobs/{id}/resume` | stop, run again (409 when the job cannot be resumed) |
@@ -65,6 +66,8 @@ rcwa-metalens serve                 # http://127.0.0.1:8765, interactive API pag
 `rcwa-metalens serve` also serves a page at http://127.0.0.1:8765/ (`rcwa/webui/index.html`, one
 file, no internet access needed):
 
+* **Other experiment** (same tab) - any experiment type of the command line, with its parameters
+  and defaults; figures and the report land in the job's folder.
 * **New recipe** - a form built from the specification schema (required fields first, optional
   sections folded), material lists from the service. The specification is checked by the
   service; the reason for a refusal is shown under the button.
@@ -81,6 +84,6 @@ can replace it without changing the service.
 The service has no authentication and binds to 127.0.0.1 by default: it is meant for a front end
 on the same computer. Do not bind it to a network address.
 
-Not yet done (phase 3 continues): one queue with a limit on parallel jobs (today every job starts
-at once), the other experiment types as job kinds, the note workflow on top of the service, and
-splitting `rcwa/experiments.py`.
+Not yet done (phase 3 continues): the note workflow on top of the service and splitting
+`rcwa/experiments.py` (done since: the queue with `--parallel`, the other experiment types as the
+job kind `experiment`).

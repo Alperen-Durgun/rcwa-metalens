@@ -159,3 +159,25 @@ def test_inner_progress_reaches_the_job(tmp_path, monkeypatch):
         time.sleep(0.1)
     assert j["state"] == "done" and "detail" not in j
     assert any(d.startswith("inner: ") and " / 6" in d for d in seen), seen
+
+
+def test_experiment_job_and_types(tmp_path, monkeypatch):
+    """The other experiment types run as jobs, with figures and report in the job folder."""
+    monkeypatch.setenv("RCWA_RUNS_DIR", str(tmp_path / "runs"))
+    s = jobs.JobStore(tmp_path / "jobs")
+    with pytest.raises(ValueError, match="unknown experiment type"):
+        s.submit("experiment", {"type": "nope"})
+    with pytest.raises(ValueError, match="unknown parameter"):
+        s.submit("experiment", {"type": "grating", "params": {"colour": 1}})
+    jid = s.submit("experiment", {"type": "grating", "params": {"period": 1.3, "P": 21}})
+    j = s.wait(jid, timeout=300)
+    assert j["state"] == "done", j.get("error")
+    assert j["name"] == "grating" and j["result"]["summary"] and j["result"]["figure"].endswith(".png")
+    names = {f["path"] for f in s.files(jid)}
+    assert "report.md" in names and j["result"]["figure"] in names
+    pytest.importorskip("fastapi"); pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from rcwa.service import create_app
+    types = TestClient(create_app(str(tmp_path / "svc"), pump_seconds=0)).get("/experiment-types").json()
+    g = next(t for t in types if t["name"] == "grating")
+    assert {"key": "period", "default": "1.2"} in g["params"] and all(t["name"] != "recipe" for t in types)

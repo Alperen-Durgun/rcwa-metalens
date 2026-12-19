@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added — every experiment type as a job (service and browser interface)
+
+* Job kind `experiment` (`{"type": ..., "params": {...}}`, parameters checked against the
+  command line's list), `GET /experiment-types`, and an "Other experiment" form in the browser
+  interface; figures and `report.md` in the job folder. Checked in Chromium with `grating`.
+
 ### Changed — the high-fidelity prediction is part of every recipe
 
 * `high_fidelity.enabled` defaults to true; a request note needs no key (false / hayır only for a

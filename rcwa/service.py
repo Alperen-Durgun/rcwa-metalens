@@ -11,8 +11,10 @@ Endpoints (JSON unless noted):
     GET  /health                       version, schema names
     GET  /schema/recipe-spec           JSON Schema of a recipe specification
     GET  /materials                    material names
+    GET  /experiment-types             the other experiment types with their parameters and defaults
     GET  /validation/v2                V2 FDTD lenses: LPA and high-fidelity spread against FDTD
     POST /jobs                         {"kind": "recipe", "params": {"spec": {...}, "jobs": 2}} -> job
+                                       {"kind": "experiment", "params": {"type": "grating", "params": {"period": 1.3}}}
     GET  /jobs                         all jobs, newest first
     GET  /jobs/{id}                    one job (state, progress, step, result, error)
     GET  /jobs/{id}/log?offset=N       {"text", "offset"}: poll with the returned offset
@@ -107,6 +109,14 @@ def create_app(root="jobs", validation_dir="auto", max_parallel=1, pump_seconds=
     @app.get("/materials")
     def mats():
         return {"materials": sorted(materials.list_materials())}
+
+    @app.get("/experiment-types")
+    def experiment_types():
+        from .cli import experiment_params
+        from . import experiments as R
+        return [{"name": n, "params": [{"key": k, "default": v} for k, v in experiment_params(n)],
+                 "doc": (R.RUNNERS[n].__doc__ or "").strip().split("\n")[0]}
+                for n in sorted(R.RUNNERS) if n != "recipe"]
 
     @app.get("/validation/v2")
     def v2():

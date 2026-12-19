@@ -61,6 +61,15 @@
       <button class="primary" id="submit">Start recipe</button>
       <div class="msg" id="formmsg"></div>
     </div>
+    <div class="card">
+      <h2>Other experiment</h2>
+      <p class="note">The experiment types of the command line (rcwa-metalens list); empty fields use the default shown.</p>
+      <label style="max-width:320px"><span>type</span><select id="xtype"></select></label>
+      <p class="note" id="xdoc"></p>
+      <div class="grid" id="xform"></div>
+      <p><button class="primary" id="xsubmit">Start experiment</button></p>
+      <div class="msg" id="xmsg"></div>
+    </div>
   </section>
   <section id="tab-jobs" hidden>
     <div class="card">
@@ -173,6 +182,24 @@ $("submit").onclick = async () => {
   } catch (e) { m.className = "msg err"; m.textContent = e.message; }
 };
 
+// ---- other experiments
+let xtypes = [];
+function renderX() {
+  const t = xtypes.find((x) => x.name === $("xtype").value); if (!t) return;
+  $("xdoc").textContent = t.doc || "";
+  $("xform").innerHTML = t.params.map((p) => `<label><span>${esc(p.key)}</span><input data-k="${esc(p.key)}" placeholder="${esc(p.default)}"></label>`).join("");
+}
+$("xtype").onchange = renderX;
+$("xsubmit").onclick = async () => {
+  const m = $("xmsg"); m.className = "msg"; const params = {};
+  $("xform").querySelectorAll("input").forEach((i) => { if (i.value.trim() !== "") params[i.dataset.k] = i.value.trim(); });
+  try {
+    const j = await api("/jobs", {method: "POST", headers: {"Content-Type": "application/json"},
+                                  body: JSON.stringify({kind: "experiment", params: {type: $("xtype").value, params}})});
+    m.className = "msg ok"; m.textContent = "Started: " + j.id + " (" + j.name + "). See Jobs.";
+  } catch (e) { m.className = "msg err"; m.textContent = e.message; }
+};
+
 // ---- jobs
 let selected = null, logOffset = 0, lastState = {};
 async function refreshJobs() {
@@ -201,7 +228,7 @@ async function refreshDetail() {
   $("detail").hidden = false;
   $("dtitle").textContent = (j.name || j.kind) + " - " + j.state;
   const r = j.result || {};
-  $("dsummary").textContent = j.state === "done" ? `status ${r.status ?? ""}, trust level ${r.trust ?? ""}` : (j.error || [j.step, j.detail].filter(Boolean).join(" - ") || "");
+  $("dsummary").textContent = j.state === "done" ? (r.summary ? r.summary : `status ${r.status ?? ""}, trust level ${r.trust ?? ""}`) : (j.error || [j.step, j.detail].filter(Boolean).join(" - ") || "");
   const lg = await api(`/jobs/${selected}/log?offset=${logOffset}`);
   if (lg.text) { const el = $("log"); el.textContent += lg.text; el.scrollTop = el.scrollHeight; }
   logOffset = lg.offset;
@@ -235,6 +262,8 @@ async function loadValidation() {
     $("meta").textContent = "v" + h.version + " - jobs in " + h.jobs_root;
     [schema, materials] = await Promise.all([api("/schema/recipe-spec"), api("/materials").then((m) => m.materials)]);
     renderForm();
+    xtypes = await api("/experiment-types");
+    $("xtype").innerHTML = xtypes.map((t) => `<option>${esc(t.name)}</option>`).join(""); renderX();
   } catch (e) { $("meta").textContent = "service not reachable: " + e.message; }
   refreshJobs(); setInterval(refreshJobs, 2000);
 })();

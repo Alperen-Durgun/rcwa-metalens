@@ -98,6 +98,20 @@ def _run_recipe(params, out_dir, log):
     return {"status": res.get("status"), "trust": tr.get("level"), "name": res.get("name")}
 
 
+def _run_experiment(params, out_dir, log):
+    """One of the experiment types of the command line (rcwa-metalens list), with its files under
+    out_dir: figures and GDS in outputs/, the report text in report.md."""
+    os.environ["RCWA_PROJECT_DIR"] = out_dir            # before rcwa.experiments is imported
+    from . import experiments as R
+    name = params["type"]; fm = {k: str(v) for k, v in (params.get("params") or {}).items()}
+    log(f"[1/2] {name} {fm or '(defaults)'}")
+    fig, body, summary = R.RUNNERS[name](fm, params.get("slug") or name)
+    with open(os.path.join(out_dir, "report.md"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(f"# {name}\n\nParameters: {fm or 'defaults'}\n\n{body}\n\n**Summary:** {summary}\n")
+    log(f"[2/2] {summary}")
+    return {"summary": summary, "figure": os.path.relpath(fig, out_dir).replace(os.sep, "/") if fig else None}
+
+
 def _test_steps(params, out_dir, log):
     n = int(params.get("n", 3))
     for i in range(1, n + 1):
@@ -124,7 +138,7 @@ def _test_fail(params, out_dir, log):
     raise RuntimeError(params.get("message", "planned failure"))
 
 
-KINDS = {"recipe": _run_recipe, "_test_steps": _test_steps, "_test_fail": _test_fail, "_test_inner": _test_inner}
+KINDS = {"recipe": _run_recipe, "experiment": _run_experiment, "_test_steps": _test_steps, "_test_fail": _test_fail, "_test_inner": _test_inner}
 
 
 def validate(kind, params):
@@ -141,6 +155,16 @@ def validate(kind, params):
         if params.get("jobs") is not None and (isinstance(params["jobs"], bool) or not isinstance(params["jobs"], int)
                                                or params["jobs"] < 1):
             raise ValueError("params.jobs must be a positive integer")
+    if kind == "experiment":
+        from .cli import experiment_params
+        from . import experiments as R
+        name = params.get("type")
+        if name not in R.RUNNERS or name == "recipe":
+            raise ValueError(f"unknown experiment type {name!r} (rcwa-metalens list; recipes use kind 'recipe')")
+        known = {k for k, _ in experiment_params(name)}
+        bad = sorted(set(params.get("params") or {}) - known)
+        if bad:
+            raise ValueError(f"unknown parameter(s) for {name}: {', '.join(bad)}; known: {', '.join(sorted(known))}")
     return params
 
 
@@ -236,7 +260,8 @@ class JobStore:
         # start=False: recorded, but held until resume() (used by tests and for drafts)
         jid = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
         os.makedirs(os.path.join(self.root, jid, "out"))
-        name = (params.get("spec") or {}).get("name") if kind == "recipe" else kind
+        name = ((params.get("spec") or {}).get("name") if kind == "recipe" else
+                params.get("type") if kind == "experiment" else kind)
         _write_json(os.path.join(self.root, jid, "job.json"),
                     {"id": jid, "kind": kind, "name": name, "params": params, "state": "queued", "created": _now(),
                      "progress": 0.0, "step": None, "result": None, "error": None, "runs": 0, "pid": None,
