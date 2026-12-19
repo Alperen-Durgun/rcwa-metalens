@@ -20,6 +20,8 @@ def test_progress_eta_and_cleanup(tmp_path, monkeypatch):
     text = runs.render(st)
     assert "test lens" in text and " 50.0 %" in text and "2 / 4" in text and "done around" in text
     r.phase("step 3"); assert "now: step 3" in runs.render()
+    runs.mark(r.marker_dir, 2, "periodic")                   # instant (cache hit): not used for the rate
+    assert 9 < runs.status()[0]["seconds_per_step"]["periodic"] < 11
     r.close()
     assert runs.status() == [] and os.listdir(tmp_path) == []
 

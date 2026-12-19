@@ -146,7 +146,7 @@ def status():
             st["done_by_kind"][k] = st["done_by_kind"].get(k, 0) + 1
         gaps = {}
         for (t0, _), (t1, k1) in zip(marks, marks[1:]):
-            if 0 < t1 - t0 < 6 * 3600:
+            if 2.0 < t1 - t0 < 6 * 3600:                     # shorter gaps: results read from a cache after a restart
                 gaps.setdefault(k1, []).append(t1 - t0)
         allg = sorted(g for v in gaps.values() for g in v)
         med = {k: sorted(v)[len(v) // 2] for k, v in gaps.items()}
